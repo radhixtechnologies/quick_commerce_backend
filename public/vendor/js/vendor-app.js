@@ -1231,9 +1231,12 @@ async function submitNewProductToBackend() {
       closeAddProductModal();
       await fetchCatalogFromBackend();
       await fetchDashboardStatsFromBackend();
+    } else {
+      alert(`❌ Error saving product: ${data.message || 'Unknown error'}`);
     }
   } catch (err) {
     console.error('submitNewProductToBackend error:', err);
+    alert(`❌ Network error: ${err.message}`);
   }
 }
 

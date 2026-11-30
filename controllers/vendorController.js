@@ -930,9 +930,9 @@ async function getProducts(req, res) {
         };
         return {
           ...p,
-          images: parseJson(p.images_json),
-          variations: parseJson(p.variations_json),
-          addons: parseJson(p.addons_json)
+          images: parseJson(p.gallery_images),
+          variations: parseJson(p.variations),
+          addons: parseJson(p.addons)
         };
       });
     } else {
@@ -961,7 +961,6 @@ async function createProduct(req, res) {
       raw_image_url,
       ai_generated_image_url,
       ai_generated_video_url,
-      model_3d_url,
       images = [],
       variations = [],
       addons = []
@@ -991,7 +990,6 @@ async function createProduct(req, res) {
       raw_image_url: resolvedRawImg,
       ai_generated_image_url: ai_generated_image_url || null,
       ai_generated_video_url: ai_generated_video_url || null,
-      model_3d_url: model_3d_url || null,
       images: galleryImages,
       variations,
       addons,
@@ -1008,14 +1006,14 @@ async function createProduct(req, res) {
         `INSERT INTO products (
           vendor_id, category_id, subcategory_id, name, slug, description,
           price, discount_price, stock, unit, food_type,
-          image_url, raw_image_url, ai_generated_image_url, ai_generated_video_url, model_3d_url,
-          images_json, variations_json, addons_json,
+          image_url, raw_image_url, ai_generated_image_url, ai_generated_video_url,
+          gallery_images, variations, addons,
           is_available, is_featured, approval_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 'approved')`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 'approved')`,
         [
           newProd.vendor_id, newProd.category_id, newProd.subcategory_id, name, slug, newProd.description,
           newProd.price, newProd.discount_price, newProd.stock, unit, food_type,
-          primaryImg, resolvedRawImg, newProd.ai_generated_image_url, newProd.ai_generated_video_url, newProd.model_3d_url,
+          primaryImg, resolvedRawImg, newProd.ai_generated_image_url, newProd.ai_generated_video_url,
           JSON.stringify(galleryImages), JSON.stringify(variations), JSON.stringify(addons)
         ]
       );
@@ -1042,7 +1040,7 @@ async function updateProduct(req, res) {
     const {
       name, category_id, subcategory_id, description, price, discount_price,
       stock, unit, food_type, image_url, raw_image_url, ai_generated_image_url,
-      ai_generated_video_url, model_3d_url, images, variations, addons, is_available
+      ai_generated_video_url, images, variations, addons, is_available
     } = req.body;
 
     const galleryImages = Array.isArray(images) ? images.filter(Boolean) : undefined;
@@ -1064,10 +1062,9 @@ async function updateProduct(req, res) {
           raw_image_url = COALESCE(?, raw_image_url),
           ai_generated_image_url = COALESCE(?, ai_generated_image_url),
           ai_generated_video_url = COALESCE(?, ai_generated_video_url),
-          model_3d_url = COALESCE(?, model_3d_url),
-          images_json = COALESCE(?, images_json),
-          variations_json = COALESCE(?, variations_json),
-          addons_json = COALESCE(?, addons_json),
+          gallery_images = COALESCE(?, gallery_images),
+          variations = COALESCE(?, variations),
+          addons = COALESCE(?, addons),
           is_available = COALESCE(?, is_available)
         WHERE id = ?`,
         [
@@ -1075,7 +1072,7 @@ async function updateProduct(req, res) {
           price !== undefined ? parseFloat(price) : null, discount_price !== undefined ? (discount_price ? parseFloat(discount_price) : null) : null,
           stock !== undefined ? parseInt(stock) : null, unit || null, food_type || null,
           primaryImg || null, raw_image_url || null, ai_generated_image_url || null,
-          ai_generated_video_url || null, model_3d_url || null,
+          ai_generated_video_url || null,
           galleryImages ? JSON.stringify(galleryImages) : null,
           Array.isArray(variations) ? JSON.stringify(variations) : null,
           Array.isArray(addons) ? JSON.stringify(addons) : null,
