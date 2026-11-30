@@ -843,13 +843,18 @@ async function createOrder(req, res) {
         }
       }
 
+      const addrJson = JSON.stringify({
+        address: newOrder.delivery_address,
+        customer_name: newOrder.customer_name,
+        customer_phone: newOrder.customer_phone
+      });
       const ins = await db.query(
-        `INSERT INTO orders (order_code, vendor_id, user_id, delivery_address_text, total_amount, payment_method, payment_status, order_status, delivery_otp)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [orderCode, vendorId, userId, newOrder.delivery_address, amount, payMethod, payStatus, 'placed', otp]
+        `INSERT INTO orders (order_code, vendor_id, customer_id, delivery_address_json, subtotal, total_amount, payment_method, payment_status, order_status, delivery_otp)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [orderCode, vendorId, userId, addrJson, amount, amount, payMethod, payStatus, 'placed', otp]
       );
       newOrder.id = ins.insertId;
-      newOrder.user_id = userId;
+      newOrder.customer_id = userId;
 
       for (const it of newOrder.items) {
         const qty = parseInt(it.quantity || it.qty || 1);
@@ -887,12 +892,12 @@ async function getCustomerOrders(req, res) {
         SELECT o.*, COALESCE(v.business_name, 'Xwayu Partner') AS vendor_name
         FROM orders o
         LEFT JOIN vendors v ON o.vendor_id = v.id
-        LEFT JOIN users u ON o.user_id = u.id
+        LEFT JOIN users u ON o.customer_id = u.id
         WHERE 1=1
       `;
       const params = [];
       if (user_id) {
-        sql += ' AND o.user_id = ?';
+        sql += ' AND o.customer_id = ?';
         params.push(user_id);
       } else if (phone) {
         const last10 = String(phone).replace(/\D/g, '').slice(-10);

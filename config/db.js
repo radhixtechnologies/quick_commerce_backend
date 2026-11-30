@@ -187,7 +187,9 @@ async function ensureLongTextImageColumns() {
     'ALTER TABLE vendors MODIFY COLUMN logo_url LONGTEXT DEFAULT NULL, MODIFY COLUMN cover_image_url LONGTEXT DEFAULT NULL, MODIFY COLUMN kyc_doc_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE products MODIFY COLUMN image_url LONGTEXT DEFAULT NULL, MODIFY COLUMN raw_image_url LONGTEXT DEFAULT NULL, MODIFY COLUMN ai_generated_image_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE categories MODIFY COLUMN image_url LONGTEXT DEFAULT NULL',
-    'ALTER TABLE banners MODIFY COLUMN image_url LONGTEXT NOT NULL'
+    'ALTER TABLE banners MODIFY COLUMN image_url LONGTEXT NOT NULL',
+    'ALTER TABLE banners ADD COLUMN subtitle VARCHAR(255) DEFAULT NULL',
+    "ALTER TABLE banners ADD COLUMN module_type VARCHAR(40) DEFAULT 'all'"
   ];
   for (const sql of alters) {
     try {

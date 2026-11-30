@@ -1026,7 +1026,7 @@ async function getDatabaseInspector(req, res) {
         db.query('SELECT id, user_id, business_name, vendor_category, phone, email, city, is_open, approval_status, created_at FROM vendors ORDER BY id DESC LIMIT 100'),
         db.query('SELECT id, vendor_id, category_id, name, price, discount_price, stock, unit, food_type, is_available, approval_status FROM products ORDER BY id DESC LIMIT 100'),
         db.query('SELECT id, name, slug, module_type, is_active, sort_order FROM categories ORDER BY id ASC LIMIT 100'),
-        db.query('SELECT id, order_number, user_id, vendor_id, total_amount, payment_method, status, delivery_address, created_at FROM orders ORDER BY id DESC LIMIT 100'),
+        db.query('SELECT id, order_code, customer_id, vendor_id, total_amount, payment_method, order_status, delivery_address_json, created_at FROM orders ORDER BY id DESC LIMIT 100'),
         db.query('SELECT id, title, subtitle, module_type, banner_type, is_active FROM banners ORDER BY id DESC LIMIT 50'),
         db.query('SELECT id, user_id, full_name, phone, vehicle_type, approval_status, is_online FROM delivery_boys ORDER BY id DESC LIMIT 100')
       ]);
