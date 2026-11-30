@@ -184,7 +184,7 @@ async function initDB() {
 async function ensureLongTextImageColumns() {
   if (!pool) return;
   const alters = [
-    'ALTER TABLE vendors MODIFY COLUMN logo_url LONGTEXT DEFAULT NULL, MODIFY COLUMN cover_image_url LONGTEXT DEFAULT NULL',
+    'ALTER TABLE vendors MODIFY COLUMN logo_url LONGTEXT DEFAULT NULL, MODIFY COLUMN cover_image_url LONGTEXT DEFAULT NULL, MODIFY COLUMN kyc_doc_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE products MODIFY COLUMN image_url LONGTEXT DEFAULT NULL, MODIFY COLUMN raw_image_url LONGTEXT DEFAULT NULL, MODIFY COLUMN ai_generated_image_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE categories MODIFY COLUMN image_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE banners MODIFY COLUMN image_url LONGTEXT NOT NULL'

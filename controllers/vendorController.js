@@ -257,18 +257,34 @@ async function registerVendor(req, res) {
       );
       const userId = userResult.insertId;
 
+      const panNum = req.body.pan_number || processedDocuments.pan_number || null;
+      const gstNum = req.body.gst_number || processedDocuments.gst_number || null;
+      const kycType = req.body.kyc_doc_type || processedDocuments.kyc_doc_type || 'FSSAI License';
+      const firstDocUrl = Object.values(processedDocuments).find(
+        (val) => typeof val === 'string' && (val.startsWith('data:') || val.startsWith('http') || val.startsWith('/uploads'))
+      ) || null;
+      const kycUrl = req.body.kyc_doc_url || processedDocuments.kyc_doc_url || processedDocuments.fssai_license || processedDocuments.trade_license || firstDocUrl;
+      const bName = bank_details.bank_name || req.body.bank_name || null;
+      const bAcc = bank_details.account_no || bank_details.bank_account_no || req.body.bank_account_no || null;
+      const bIfsc = bank_details.ifsc || bank_details.bank_ifsc || req.body.bank_ifsc || null;
+      const bHolder = bank_details.account_holder || bank_details.bank_account_holder || req.body.bank_account_holder || null;
+
       // Create vendor
       const vendorResult = await db.query(
         `INSERT INTO vendors (
           user_id, business_name, legal_name, business_type, vendor_category, email, phone, description,
           address, city, state, pincode, latitude, longitude, service_radius_km,
           opening_time, closing_time, is_open, is_otp_verified, approval_status,
+          pan_number, gst_number, kyc_doc_type, kyc_doc_url,
+          bank_name, bank_account_no, bank_ifsc, bank_account_holder,
           documents_json, document_verification_json, bank_details_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'pending', ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           userId, business_name, legal_name || null, vendor_category, vendor_category, resolvedEmail, phone, description || null,
           address, city, state, pincode, latitude, longitude, service_radius_km,
           opening_time, closing_time, 1,
+          panNum, gstNum, kycType, kycUrl,
+          bName, bAcc, bIfsc, bHolder,
           JSON.stringify(processedDocuments), JSON.stringify(documentVerification), JSON.stringify(bank_details)
         ]
       );
