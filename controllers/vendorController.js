@@ -730,7 +730,7 @@ async function getOrders(req, res) {
       let sql = `
         SELECT o.*, COALESCE(u.name, 'Customer') AS customer_name, COALESCE(u.phone, '') AS customer_phone
         FROM orders o
-        LEFT JOIN users u ON o.user_id = u.id
+        LEFT JOIN users u ON o.customer_id = u.id
         WHERE o.vendor_id = ?
       `;
       const params = [vendorId];
