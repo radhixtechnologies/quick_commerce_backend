@@ -4,24 +4,24 @@
    ========================================================================== */
 
 :root {
-  --primary-orange: rgba(249, 115, 22, 0.8);
-  --orange-hover: rgba(234, 88, 12, 0.8);
-  --orange-soft: rgba(255, 237, 213, 0.8);
-  --espresso-brown: rgba(59, 35, 20, 0.8);
-  --warm-brown: rgba(92, 58, 33, 0.8);
-  --royal-golden: rgba(217, 119, 6, 0.8);
-  --bright-gold: rgba(245, 158, 11, 0.8);
-  --gold-soft: rgba(254, 243, 199, 0.8);
-  --sky-blue: rgba(14, 165, 233, 0.8);
-  --sky-blue-light: rgba(224, 242, 254, 0.8);
-  --scaffold-sky-bg: rgba(244, 249, 253, 0.8);
-  --card-white: rgba(255, 255, 255, 0.8);
-  --border-color: rgba(226, 232, 240, 0.8);
-  --text-primary: rgba(30, 27, 24, 0.8);
-  --text-secondary: rgba(100, 116, 139, 0.8);
-  --text-light: rgba(148, 163, 184, 0.8);
-  --success-green: rgba(22, 163, 74, 0.8);
-  --danger-red: rgba(220, 38, 38, 0.8);
+  --primary-orange: rgba(249, 115, 22, 0.9);
+  --orange-hover: rgba(234, 88, 12, 0.9);
+  --orange-soft: rgba(255, 237, 213, 0.9);
+  --espresso-brown: rgba(59, 35, 20, 0.9);
+  --warm-brown: rgba(92, 58, 33, 0.9);
+  --royal-golden: rgba(217, 119, 6, 0.9);
+  --bright-gold: rgba(245, 158, 11, 0.9);
+  --gold-soft: rgba(254, 243, 199, 0.9);
+  --sky-blue: rgba(14, 165, 233, 0.9);
+  --sky-blue-light: rgba(224, 242, 254, 0.9);
+  --scaffold-sky-bg: rgba(244, 249, 253, 0.9);
+  --card-white: rgba(255, 255, 255, 0.9);
+  --border-color: rgba(226, 232, 240, 0.9);
+  --text-primary: rgba(30, 27, 24, 0.9);
+  --text-secondary: rgba(100, 116, 139, 0.9);
+  --text-light: rgba(148, 163, 184, 0.9);
+  --success-green: rgba(22, 163, 74, 0.9);
+  --danger-red: rgba(220, 38, 38, 0.9);
   --sidebar-width: 260px;
   --header-height: 70px;
   --radius-lg: 16px;
