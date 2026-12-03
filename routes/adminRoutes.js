@@ -27,6 +27,7 @@ router.put('/vendors/:id/documents', adminController.updateVendorDocumentStatus)
 // 4.4 Delivery Boy Management
 router.get('/delivery-boys', adminController.getAllDeliveryBoys);
 router.patch('/delivery-boys/:id/approval', adminController.updateDeliveryBoyApproval);
+router.patch('/delivery-boys/:id/documents', adminController.updateDeliveryBoyDocumentStatus);
 
 // 4.5 Category & Subcategory Management
 router.get('/categories', adminController.getAllCategories);

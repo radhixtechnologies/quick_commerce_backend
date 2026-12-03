@@ -306,7 +306,65 @@ async function getAllDeliveryBoys(req, res) {
     } else {
       deliveryBoys = db.memoryStore.delivery_boys;
     }
-    res.json({ success: true, count: deliveryBoys.length, deliveryBoys });
+
+    const parseSafe = (val, fb) => {
+      if (!val) return fb;
+      if (typeof val !== 'string') return val;
+      try { return JSON.parse(val); } catch (_) { return fb; }
+    };
+
+    const enriched = deliveryBoys.map((b) => ({
+      ...b,
+      documents: parseSafe(b.documents_json, {}),
+      vehicle_details: parseSafe(b.vehicle_details_json, {}),
+      bank_details: parseSafe(b.bank_details_json, {}),
+      modes: parseSafe(b.modes_json, { ride: true, delivery: true })
+    }));
+
+    res.json({ success: true, count: enriched.length, deliveryBoys: enriched });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function updateDeliveryBoyDocumentStatus(req, res) {
+  try {
+    const { id } = req.params;
+    const { doc_key, status, rejection_reason } = req.body;
+    if (!doc_key || !['approved', 'rejected', 'pending'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'doc_key and valid status required' });
+    }
+
+    let rider = null;
+    if (db.isConnected()) {
+      const rows = await db.query('SELECT * FROM delivery_boys WHERE id = ?', [id]);
+      rider = rows[0];
+    } else {
+      rider = db.memoryStore.delivery_boys.find((b) => b.id == id);
+    }
+    if (!rider) return res.status(404).json({ success: false, message: 'Driver not found' });
+
+    let docs = {};
+    try {
+      docs = typeof rider.documents_json === 'string' ? JSON.parse(rider.documents_json || '{}') : (rider.documents_json || {});
+    } catch (_) {
+      docs = {};
+    }
+
+    if (!docs[doc_key]) {
+      docs[doc_key] = { key: doc_key, title: doc_key };
+    }
+    docs[doc_key].status = status;
+    docs[doc_key].rejection_reason = status === 'rejected' ? (rejection_reason || 'Document unclear') : '';
+
+    const updatedJson = JSON.stringify(docs);
+    if (db.isConnected()) {
+      await db.query('UPDATE delivery_boys SET documents_json = ?, updated_at = NOW() WHERE id = ?', [updatedJson, id]);
+    } else {
+      rider.documents_json = updatedJson;
+    }
+
+    res.json({ success: true, message: `Document '${doc_key}' marked as ${status}`, documents: docs });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1080,6 +1138,7 @@ module.exports = {
   updateVendorDocumentStatus,
   getAllDeliveryBoys,
   updateDeliveryBoyApproval,
+  updateDeliveryBoyDocumentStatus,
   getAllCategories,
   createCategory,
   toggleCategoryStatus,

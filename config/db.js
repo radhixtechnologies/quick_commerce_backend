@@ -189,7 +189,19 @@ async function ensureLongTextImageColumns() {
     'ALTER TABLE categories MODIFY COLUMN image_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE banners MODIFY COLUMN image_url LONGTEXT NOT NULL',
     'ALTER TABLE banners ADD COLUMN subtitle VARCHAR(255) DEFAULT NULL',
-    "ALTER TABLE banners ADD COLUMN module_type VARCHAR(40) DEFAULT 'all'"
+    "ALTER TABLE banners ADD COLUMN module_type VARCHAR(40) DEFAULT 'all'",
+    "ALTER TABLE delivery_boys MODIFY COLUMN vehicle_type VARCHAR(40) NOT NULL DEFAULT 'bike'",
+    'ALTER TABLE delivery_boys MODIFY COLUMN license_doc_url LONGTEXT DEFAULT NULL, MODIFY COLUMN aadhaar_doc_url LONGTEXT DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN selfie_url LONGTEXT DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN documents_json LONGTEXT DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN vehicle_details_json LONGTEXT DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN bank_details_json LONGTEXT DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN modes_json VARCHAR(100) DEFAULT NULL',
+    "ALTER TABLE delivery_boys ADD COLUMN active_mode VARCHAR(20) DEFAULT 'delivery'",
+    'ALTER TABLE delivery_boys ADD COLUMN city VARCHAR(80) DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN dob VARCHAR(30) DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN gender VARCHAR(20) DEFAULT NULL',
+    'ALTER TABLE delivery_boys ADD COLUMN emergency_contact VARCHAR(30) DEFAULT NULL'
   ];
   for (const sql of alters) {
     try {

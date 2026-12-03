@@ -790,6 +790,53 @@ async function updateOrderStatus(req, res) {
       io.to('admin_room').emit('order_status_updated', { orderId: id, status, rejection_reason });
     }
 
+    // Trigger live driver dispatch when Vendor accepts / prepares / marks ready_for_pickup
+    if (['accepted', 'preparing', 'ready_for_pickup'].includes(status)) {
+      try {
+        let orderRow = null;
+        let vendorRow = null;
+        if (db.isConnected()) {
+          const orders = await db.query(
+            `SELECT o.*, v.business_name AS vendor_name, v.address AS vendor_address, v.phone AS vendor_phone,
+                    u.name AS customer_name, u.phone AS customer_phone
+             FROM orders o
+             LEFT JOIN vendors v ON o.vendor_id = v.id
+             LEFT JOIN users u ON o.customer_id = u.id
+             WHERE o.id = ?`,
+            [id]
+          );
+          orderRow = orders[0];
+          if (orderRow) {
+            const vendors = await db.query('SELECT * FROM vendors WHERE id = ?', [orderRow.vendor_id]);
+            vendorRow = vendors[0] || { business_name: 'XWayu Store', address: '', latitude: 28.6139, longitude: 77.209 };
+          }
+        } else {
+          orderRow = db.memoryStore.orders.find((o) => o.id == id);
+          if (orderRow) {
+            vendorRow = db.memoryStore.vendors.find((v) => v.id == orderRow.vendor_id) || { business_name: 'XWayu Store', latitude: 28.6139, longitude: 77.209 };
+          }
+        }
+
+        if (orderRow && (!orderRow.delivery_boy_id || orderRow.delivery_boy_id === 0)) {
+          if (io) {
+            io.emit('new_delivery_order_available', {
+              orderId: orderRow.id,
+              orderCode: orderRow.order_code,
+              status,
+              vendorName: orderRow.vendor_name || vendorRow.business_name,
+              vendorAddress: orderRow.vendor_address || vendorRow.address,
+              totalAmount: orderRow.total_amount,
+              paymentMethod: orderRow.payment_method
+            });
+          }
+          const dispatchService = require('../services/dispatchService');
+          dispatchService.startDispatch(orderRow, vendorRow);
+        }
+      } catch (dispatchErr) {
+        console.warn('Vendor dispatch trigger note:', dispatchErr.message);
+      }
+    }
+
     res.json({ success: true, message: `Order status updated to ${status}`, orderId: id, status });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

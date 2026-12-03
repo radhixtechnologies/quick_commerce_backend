@@ -1223,35 +1223,47 @@ async function renderDeliveryBoys(container) {
   } catch (e) {
     riders = [];
   }
+  window._loadedDeliveryBoys = riders;
 
   container.innerHTML = `
     <div class="card-panel">
       <div class="panel-header">
-        <h3>Delivery Fleet (${riders.length})</h3>
-        <button class="btn-primary" onclick="showToast('Broadcast sent to all riders!')">Alert All Riders</button>
+        <h3>Delivery & Ride Fleet (${riders.length})</h3>
+        <button class="btn-primary" onclick="loadModule('delivery-boys')">Refresh Fleet</button>
       </div>
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
-              <th>Rider Name</th>
+              <th>Rider</th>
               <th>Vehicle</th>
               <th>Phone</th>
-              <th>Deliveries</th>
-              <th>Wallet Balance</th>
-              <th>COD Collected</th>
+              <th>Docs Uploaded</th>
+              <th>Wallet</th>
+              <th>COD</th>
               <th>Live Status</th>
               <th>KYC Status</th>
               <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            ${riders.map(r => `
+            ${riders.map(r => {
+              const docsObj = r.documents || {};
+              const docCount = Object.values(docsObj).filter(d => d && (d.front_image_url || d.front_image_path || d.doc_number)).length;
+              return `
               <tr>
-                <td><b>${r.full_name || r.name}</b></td>
+                <td>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    ${r.selfie_url ? `<img src="${r.selfie_url}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;" />` : ''}
+                    <div>
+                      <b>${r.full_name || r.name || 'XWayu Partner'}</b>
+                      <div style="font-size:11px; color:var(--text-muted);">${r.city || ''}</div>
+                    </div>
+                  </div>
+                </td>
                 <td style="text-transform:uppercase;">${r.vehicle_type || 'bike'} (${r.vehicle_number || 'N/A'})</td>
                 <td>${r.phone}</td>
-                <td>${r.total_deliveries || r.deliveries || 0}</td>
+                <td><span class="status-badge badge-pending">${docCount} Docs</span></td>
                 <td style="color:var(--primary-green); font-weight:700">₹ ${r.wallet_balance || 0}</td>
                 <td style="color:var(--badge-amber-text); font-weight:700">₹ ${r.total_cod_collected || 0}</td>
                 <td>
@@ -1260,15 +1272,14 @@ async function renderDeliveryBoys(container) {
                   </span>
                 </td>
                 <td><span class="status-badge badge-${r.approval_status || 'pending'}">${(r.approval_status || 'pending').toUpperCase()}</span></td>
-                <td>
+                <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="openDriverKycModal(${r.id})">Inspect KYC (${docCount})</button>
                   ${(r.approval_status || 'pending') !== 'approved' ? `
                     <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="approveDeliveryBoy(${r.id})">Approve</button>
-                  ` : `
-                    <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="showToast('Rider ${r.full_name || r.name} documents verified')">View KYC</button>
-                  `}
+                  ` : ''}
                 </td>
-              </tr>
-            `).join('')}
+              </tr>`;
+            }).join('')}
           </tbody>
         </table>
       </div>
@@ -2534,10 +2545,133 @@ async function approveDeliveryBoy(riderId) {
       body: JSON.stringify({ approval_status: 'approved' })
     });
     showToast(`Rider #${riderId} approved successfully!`);
+    const m = document.getElementById('driverKycInspectModal');
+    if (m) m.remove();
     loadModule('delivery-boys');
   } catch (err) {
     showToast(`Error: ${err.message}`);
   }
+}
+
+async function rejectDeliveryBoy(riderId) {
+  const reason = prompt('Enter rejection reason for this driver:', 'Documents unclear or incomplete');
+  if (!reason) return;
+  try {
+    await apiRequest(`/admin/delivery-boys/${riderId}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ approval_status: 'rejected', rejection_reason: reason })
+    });
+    showToast(`Rider #${riderId} rejected.`);
+    const m = document.getElementById('driverKycInspectModal');
+    if (m) m.remove();
+    loadModule('delivery-boys');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+async function reviewDriverDoc(riderId, docKey, status) {
+  let rejection_reason = '';
+  if (status === 'rejected') {
+    rejection_reason = prompt(`Reason for rejecting ${docKey}:`, 'Image blurry / invalid document');
+    if (!rejection_reason) return;
+  }
+  try {
+    await apiRequest(`/admin/delivery-boys/${riderId}/documents`, {
+      method: 'PATCH',
+      body: JSON.stringify({ doc_key: docKey, status, rejection_reason })
+    });
+    showToast(`Document ${docKey} marked as ${status}`);
+    const res = await apiRequest('/admin/delivery-boys');
+    window._loadedDeliveryBoys = res.deliveryBoys || [];
+    openDriverKycModal(riderId);
+    loadModule('delivery-boys');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+function openDriverKycModal(riderId) {
+  const r = (window._loadedDeliveryBoys || []).find(item => item.id == riderId);
+  if (!r) return showToast('Rider details not found');
+  const existing = document.getElementById('driverKycInspectModal');
+  if (existing) existing.remove();
+
+  const docs = r.documents || {};
+  const veh = r.vehicle_details || {};
+  const bank = r.bank_details || {};
+  const docEntries = Object.entries(docs);
+
+  const modal = document.createElement('div');
+  modal.id = 'driverKycInspectModal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:12px;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          ${r.selfie_url ? `<img src="${r.selfie_url}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #ff6b00;" />` : ''}
+          <div>
+            <h3 style="margin:0;">${r.full_name || 'XWayu Driver'} (#${r.id})</h3>
+            <div style="font-size:12px;color:#64748b;">${r.phone} • ${r.email || ''} • ${r.city || ''}</div>
+          </div>
+        </div>
+        <button class="btn-outline" onclick="document.getElementById('driverKycInspectModal').remove()">✕ Close</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:18px;">
+        <div style="background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;">
+          <div style="font-size:11px;font-weight:700;color:#64748b;">PERSONAL</div>
+          <div style="font-size:13px;margin-top:4px;">DOB: <b>${r.dob || 'N/A'}</b> • Gender: <b>${r.gender || 'N/A'}</b></div>
+          <div style="font-size:13px;">Emergency: <b>${r.emergency_contact || 'N/A'}</b></div>
+        </div>
+        <div style="background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;">
+          <div style="font-size:11px;font-weight:700;color:#64748b;">VEHICLE</div>
+          <div style="font-size:13px;margin-top:4px;"><b>${(r.vehicle_type || '').toUpperCase()}</b> • Plate: <b>${r.vehicle_number || veh.number_plate || 'N/A'}</b></div>
+          <div style="font-size:13px;">${veh.make || ''} ${veh.model || ''} (${veh.year || ''}) • ${veh.fuel_type || ''}</div>
+        </div>
+        <div style="background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;">
+          <div style="font-size:11px;font-weight:700;color:#64748b;">BANK & PAYOUT</div>
+          <div style="font-size:13px;margin-top:4px;">Holder: <b>${bank.account_holder_name || 'N/A'}</b></div>
+          <div style="font-size:13px;">A/C: <b>${r.bank_account_no || bank.account_number || 'N/A'}</b> • IFSC: <b>${r.bank_ifsc || bank.ifsc_code || 'N/A'}</b></div>
+          <div style="font-size:13px;">UPI: <b>${bank.upi_id || 'N/A'}</b></div>
+        </div>
+      </div>
+
+      <h4 style="margin:0 0 10px 0;">Uploaded KYC Documents (${docEntries.length})</h4>
+      ${docEntries.length === 0 ? '<p style="color:#64748b;">No documents uploaded yet.</p>' : `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
+          ${docEntries.map(([key, d]) => {
+            const frontImg = d.front_image_url || '';
+            const backImg = d.back_image_url || '';
+            return `
+            <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <b style="font-size:13px;">${d.title || key}</b>
+                <span class="status-badge badge-${d.status || 'pending'}">${(d.status || 'pending').toUpperCase()}</span>
+              </div>
+              <div style="font-size:12px;color:#475569;margin-bottom:6px;">
+                No: <b>${d.doc_number || 'N/A'}</b> ${d.expiry_date ? `• Exp: <b>${String(d.expiry_date).slice(0, 10)}</b>` : ''}
+              </div>
+              <div style="display:flex;gap:8px;margin-bottom:8px;">
+                ${frontImg ? `<a href="${frontImg}" target="_blank"><img src="${frontImg}" style="width:100px;height:70px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></a>` : '<span style="font-size:11px;color:#94a3b8;">No front img</span>'}
+                ${backImg ? `<a href="${backImg}" target="_blank"><img src="${backImg}" style="width:100px;height:70px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></a>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn-primary" style="padding:4px 8px;font-size:11px;" onclick="reviewDriverDoc(${r.id}, '${key}', 'approved')">Approve Doc</button>
+                <button class="btn-outline" style="padding:4px 8px;font-size:11px;color:#dc2626;border-color:#dc2626;" onclick="reviewDriverDoc(${r.id}, '${key}', 'rejected')">Reject</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      `}
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #e2e8f0;margin-top:18px;padding-top:14px;">
+        <button class="btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="rejectDeliveryBoy(${r.id})">Reject Driver</button>
+        <button class="btn-primary" onclick="approveDeliveryBoy(${r.id})">Approve Driver Account ✓</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
 }
 
 async function toggleCustomerBlock(customerId, currentStatus) {
