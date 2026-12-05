@@ -60,6 +60,26 @@ class OrderService {
     if (newStatus === ORDER_STATUSES.DELIVERED) {
       updates.delivered_at = new Date();
       updates.payment_status = 'paid';
+
+      // Ensure Admin/Vendor commission is calculated & deducted on delivery
+      const totalAmt = parseFloat(order.total_amount || 0);
+      let commRate = 15.0;
+      if (vendor && vendor.commission_rate != null) {
+        commRate = parseFloat(vendor.commission_rate);
+      } else if (db.isConnected()) {
+        try {
+          const sRows = await db.query("SELECT setting_value FROM admin_settings WHERE setting_key = 'default_commission_rate'");
+          if (sRows.length > 0) commRate = parseFloat(sRows[0].setting_value) || 15.0;
+        } catch (_) {}
+      }
+      if (!order.platform_commission || parseFloat(order.platform_commission) === 0) {
+        const comm = Number(((totalAmt * commRate) / 100).toFixed(2));
+        updates.platform_commission = comm;
+        updates.vendor_earnings = Number(Math.max(0, totalAmt - comm).toFixed(2));
+      }
+      if (!order.delivery_boy_earnings || parseFloat(order.delivery_boy_earnings) === 0) {
+        updates.delivery_boy_earnings = parseFloat(order.delivery_charge || 25);
+      }
     }
     if (newStatus === ORDER_STATUSES.CANCELLED) {
       updates.cancelled_at = new Date();
@@ -88,7 +108,7 @@ class OrderService {
       if (newStatus === ORDER_STATUSES.DELIVERED && order.delivery_boy_id) {
         await db.query(
           'UPDATE delivery_boys SET active_order_id = NULL, total_deliveries = total_deliveries + 1, wallet_balance = wallet_balance + ? WHERE id = ?',
-          [order.delivery_boy_earnings, order.delivery_boy_id]
+          [updates.delivery_boy_earnings || order.delivery_boy_earnings || 25, order.delivery_boy_id]
         );
         if (order.payment_method === 'COD') {
           await db.query(

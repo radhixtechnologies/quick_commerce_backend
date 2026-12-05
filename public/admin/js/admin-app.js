@@ -1859,18 +1859,71 @@ async function renderDeliveryManagement(container) {
 // -----------------------------------------------------------------------------
 // 4.9 COMMISSION MANAGEMENT
 // -----------------------------------------------------------------------------
-function renderCommission(container) {
+async function renderCommission(container) {
+  try {
+    const [ordRes, setRes] = await Promise.all([
+      apiRequest('/admin/orders'),
+      apiRequest('/admin/settings')
+    ]);
+    if (ordRes && ordRes.orders) allLoadedOrders = ordRes.orders;
+    if (setRes && setRes.settings) Object.assign(adminState.settings, setRes.settings);
+  } catch (e) {}
+
   const commOrders = allLoadedOrders.filter(o => o.order_status === 'delivered');
-  const rate = adminState.settings.default_commission_rate || 15;
+  const rate = parseFloat(adminState.settings.default_commission_rate || 15);
+
+  let totalSales = 0;
+  let totalCommission = 0;
+  let totalVendorNet = 0;
+
+  const rowsHtml = commOrders.map(o => {
+    const total = parseFloat(o.total_amount || 0);
+    const savedComm = parseFloat(o.platform_commission || 0);
+    const comm = savedComm > 0 ? savedComm : Number((total * (rate / 100)).toFixed(2));
+    const vendorShare = Number(Math.max(0, total - comm).toFixed(2));
+    const effectiveRate = total > 0 ? ((comm / total) * 100).toFixed(1) : rate;
+    totalSales += total;
+    totalCommission += comm;
+    totalVendorNet += vendorShare;
+
+    return `
+      <tr>
+        <td><b>${o.order_code || ('#ORD' + o.id)}</b></td>
+        <td>${o.vendor_name || 'Vendor'}</td>
+        <td>₹ ${total.toFixed(2)}</td>
+        <td>${effectiveRate}%</td>
+        <td style="color:#E53935; font-weight:700">- ₹ ${comm.toFixed(2)}</td>
+        <td style="color:var(--primary-green); font-weight:700">₹ ${vendorShare.toFixed(2)}</td>
+      </tr>
+    `;
+  }).join('');
 
   container.innerHTML = `
+    <div class="card-panel" style="margin-bottom:18px;">
+      <div class="panel-header">
+        <h3>Set Platform Commission Rate (%)</h3>
+        <span style="font-size:13px; font-weight:700; color:var(--primary-green)">Active Default: ${rate}%</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+        <div style="min-width:220px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Default Commission (%)</label>
+          <input type="number" id="adminCommissionRateInput" class="form-control" min="0" max="80" step="0.5" value="${rate}" />
+        </div>
+        <button class="btn-primary" onclick="saveAdminCommissionRate()">Save & Apply Commission</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:18px; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-color);">
+        <div><span style="font-size:11px; color:var(--text-muted);">DELIVERED SALES</span><div style="font-size:18px; font-weight:800;">₹ ${totalSales.toFixed(2)}</div></div>
+        <div><span style="font-size:11px; color:var(--text-muted);">ADMIN COMMISSION DEDUCTED</span><div style="font-size:18px; font-weight:800; color:#E53935;">₹ ${totalCommission.toFixed(2)}</div></div>
+        <div><span style="font-size:11px; color:var(--text-muted);">VENDOR NET EARNINGS</span><div style="font-size:18px; font-weight:800; color:var(--primary-green);">₹ ${totalVendorNet.toFixed(2)}</div></div>
+      </div>
+    </div>
+
     <div class="card-panel">
       <div class="panel-header">
-        <h3>Platform Commission & Revenue Distribution</h3>
-        <span style="font-size:13px; font-weight:600; color:var(--primary-green)">Default Rate: ${rate}%</span>
+        <h3>Platform Commission & Revenue Distribution (${commOrders.length} Delivered Orders)</h3>
       </div>
       <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:18px;">
-        Commission is deducted automatically on every completed order. Vendors receive net earnings via automated settlement.
+        Commission is deducted automatically on every order based on the Admin rate (or Vendor override). Vendors receive net earnings after commission.
       </p>
       <div class="custom-table-wrapper">
         <table class="custom-table">
@@ -1885,26 +1938,31 @@ function renderCommission(container) {
             </tr>
           </thead>
           <tbody>
-            ${commOrders.length ? commOrders.map(o => {
-              const total = parseFloat(o.total_amount || 0);
-              const comm = (total * (rate / 100)).toFixed(2);
-              const vendorShare = (total - comm).toFixed(2);
-              return `
-                <tr>
-                  <td><b>${o.order_code || ('#ORD' + o.id)}</b></td>
-                  <td>${o.vendor_name || 'Vendor'}</td>
-                  <td>₹ ${total.toFixed(2)}</td>
-                  <td>${rate}%</td>
-                  <td style="color:#E53935; font-weight:700">₹ ${comm}</td>
-                  <td style="color:var(--primary-green); font-weight:700">₹ ${vendorShare}</td>
-                </tr>
-              `;
-            }).join('') : `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No delivered orders for commission calculation yet</td></tr>`}
+            ${commOrders.length ? rowsHtml : `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No delivered orders for commission calculation yet</td></tr>`}
           </tbody>
         </table>
       </div>
     </div>
   `;
+}
+
+async function saveAdminCommissionRate() {
+  const input = document.getElementById('adminCommissionRateInput');
+  const val = parseFloat(input ? input.value : '');
+  if (isNaN(val) || val < 0 || val > 80) {
+    return showToast('Please enter a valid commission percentage (0 - 80)');
+  }
+  try {
+    await apiRequest('/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ default_commission_rate: String(val) })
+    });
+    adminState.settings.default_commission_rate = String(val);
+    showToast(`Default Commission Rate updated to ${val}% and applied!`);
+    loadModule('commission');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
 }
 
 // -----------------------------------------------------------------------------

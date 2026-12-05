@@ -921,11 +921,56 @@ async function createOrder(req, res) {
         customer_name: newOrder.customer_name,
         customer_phone: newOrder.customer_phone
       });
+
+      // Fetch Admin default commission & delivery charge (or vendor override)
+      let commRate = 15.0;
+      let defDeliveryCharge = 25.0;
+      try {
+        const settingsRows = await db.query(
+          "SELECT setting_key, setting_value FROM admin_settings WHERE setting_key IN ('default_commission_rate', 'default_delivery_charge')"
+        );
+        settingsRows.forEach((s) => {
+          if (s.setting_key === 'default_commission_rate') commRate = parseFloat(s.setting_value) || 15.0;
+          if (s.setting_key === 'default_delivery_charge') defDeliveryCharge = parseFloat(s.setting_value) || 25.0;
+        });
+        const vRows = await db.query('SELECT commission_rate FROM vendors WHERE id = ?', [vendorId]);
+        if (vRows.length > 0 && vRows[0].commission_rate != null) {
+          commRate = parseFloat(vRows[0].commission_rate);
+        }
+      } catch (_) {}
+
+      const deliveryChargeVal = parseFloat(req.body.delivery_charge ?? defDeliveryCharge) || 25.0;
+      const platformCommissionVal = Number(((amount * commRate) / 100).toFixed(2));
+      const vendorEarningsVal = Number(Math.max(0, amount - platformCommissionVal).toFixed(2));
+      const deliveryBoyEarningsVal = deliveryChargeVal;
+
       const ins = await db.query(
-        `INSERT INTO orders (order_code, vendor_id, customer_id, delivery_address_json, subtotal, total_amount, payment_method, payment_status, order_status, delivery_otp)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [orderCode, vendorId, userId, addrJson, amount, amount, payMethod, payStatus, 'placed', otp]
+        `INSERT INTO orders (
+          order_code, vendor_id, customer_id, delivery_address_json, subtotal, total_amount,
+          delivery_charge, vendor_earnings, platform_commission, delivery_boy_earnings,
+          payment_method, payment_status, order_status, delivery_otp
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          orderCode,
+          vendorId,
+          userId,
+          addrJson,
+          amount,
+          amount,
+          deliveryChargeVal,
+          vendorEarningsVal,
+          platformCommissionVal,
+          deliveryBoyEarningsVal,
+          payMethod,
+          payStatus,
+          'placed',
+          otp
+        ]
       );
+      newOrder.platform_commission = platformCommissionVal;
+      newOrder.vendor_earnings = vendorEarningsVal;
+      newOrder.delivery_charge = deliveryChargeVal;
+      newOrder.delivery_boy_earnings = deliveryBoyEarningsVal;
       newOrder.id = ins.insertId;
       newOrder.customer_id = userId;
 

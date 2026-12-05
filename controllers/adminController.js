@@ -15,6 +15,12 @@ async function getDashboardKPIs(req, res) {
       const roleMap = {};
       userCounts.forEach((r) => { roleMap[r.role] = r.count; });
 
+      let defaultCommRate = 15.0;
+      try {
+        const commSetting = await db.query("SELECT setting_value FROM admin_settings WHERE setting_key = 'default_commission_rate'");
+        if (commSetting.length > 0) defaultCommRate = parseFloat(commSetting[0].setting_value) || 15.0;
+      } catch (_) {}
+
       const orderAgg = await db.query(`
         SELECT 
           COUNT(*) AS total_orders,
@@ -22,12 +28,12 @@ async function getDashboardKPIs(req, res) {
           SUM(CASE WHEN order_status = 'delivered' THEN 1 ELSE 0 END) AS completed_orders,
           SUM(CASE WHEN order_status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_orders,
           SUM(CASE WHEN order_status = 'delivered' THEN total_amount ELSE 0 END) AS total_sales,
-          SUM(CASE WHEN order_status = 'delivered' THEN platform_commission ELSE 0 END) AS commission,
-          SUM(CASE WHEN order_status = 'delivered' THEN delivery_charge ELSE 0 END) AS delivery_charges,
-          SUM(CASE WHEN order_status = 'delivered' THEN vendor_earnings ELSE 0 END) AS vendor_earnings,
-          SUM(CASE WHEN order_status = 'delivered' THEN delivery_boy_earnings ELSE 0 END) AS delivery_boy_earnings
+          SUM(CASE WHEN order_status = 'delivered' THEN COALESCE(NULLIF(platform_commission, 0), ROUND(total_amount * (? / 100), 2)) ELSE 0 END) AS commission,
+          SUM(CASE WHEN order_status = 'delivered' THEN COALESCE(NULLIF(delivery_charge, 0), 25) ELSE 0 END) AS delivery_charges,
+          SUM(CASE WHEN order_status = 'delivered' THEN COALESCE(NULLIF(vendor_earnings, 0), ROUND(total_amount - (total_amount * (? / 100)), 2)) ELSE 0 END) AS vendor_earnings,
+          SUM(CASE WHEN order_status = 'delivered' THEN COALESCE(NULLIF(delivery_boy_earnings, 0), COALESCE(NULLIF(delivery_charge, 0), 25)) ELSE 0 END) AS delivery_boy_earnings
         FROM orders
-      `);
+      `, [defaultCommRate, defaultCommRate]);
       const o = orderAgg[0] || {};
 
       kpiData = {
