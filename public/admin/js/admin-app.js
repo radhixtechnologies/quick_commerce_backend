@@ -421,6 +421,14 @@ async function renderDashboard(container) {
     if (res && res.kpis) {
       adminState.kpis = res.kpis;
       renderKPIs();
+      if (res.analytics && res.analytics.orderStatistics && charts.orderStats) {
+        const os = res.analytics.orderStatistics;
+        charts.orderStats.data.labels = os.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        charts.orderStats.data.datasets[0].data = os.completed || [0, 0, 0, 0, 0, 0, 0];
+        charts.orderStats.data.datasets[1].data = os.pending || [0, 0, 0, 0, 0, 0, 0];
+        charts.orderStats.data.datasets[2].data = os.cancelled || [0, 0, 0, 0, 0, 0, 0];
+        charts.orderStats.update();
+      }
       if (res.analytics && res.analytics.recentOrders && res.analytics.recentOrders.length) {
         adminState.recentOrders = res.analytics.recentOrders;
         const tbody = document.getElementById('recentOrdersTableBody');

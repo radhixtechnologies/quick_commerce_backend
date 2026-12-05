@@ -75,13 +75,46 @@ async function getDashboardKPIs(req, res) {
       };
     }
 
+    // Compute real Mon..Sun order statistics from orders
+    const completedByDay = [0, 0, 0, 0, 0, 0, 0];
+    const pendingByDay = [0, 0, 0, 0, 0, 0, 0];
+    const cancelledByDay = [0, 0, 0, 0, 0, 0, 0];
+
+    if (db.isConnected()) {
+      const weeklyRows = await db.query(`
+        SELECT
+          WEEKDAY(created_at) AS wd,
+          SUM(CASE WHEN order_status = 'delivered' THEN 1 ELSE 0 END) AS completed,
+          SUM(CASE WHEN order_status IN ('placed', 'accepted', 'preparing', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery') THEN 1 ELSE 0 END) AS pending,
+          SUM(CASE WHEN order_status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
+        FROM orders
+        GROUP BY WEEKDAY(created_at)
+      `);
+      weeklyRows.forEach((row) => {
+        const idx = parseInt(row.wd, 10);
+        if (idx >= 0 && idx < 7) {
+          completedByDay[idx] = Number(row.completed || 0);
+          pendingByDay[idx] = Number(row.pending || 0);
+          cancelledByDay[idx] = Number(row.cancelled || 0);
+        }
+      });
+    } else {
+      (db.memoryStore.orders || []).forEach((o) => {
+        const d = o.created_at ? new Date(o.created_at) : new Date();
+        const idx = (d.getDay() + 6) % 7; // Mon=0 .. Sun=6
+        if (o.order_status === 'delivered') completedByDay[idx]++;
+        else if (o.order_status === 'cancelled') cancelledByDay[idx]++;
+        else pendingByDay[idx]++;
+      });
+    }
+
     // Dynamic Chart analytics & Tables
     const analytics = {
       orderStatistics: {
         days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-        completed: [0, 0, 0, 0, 0, 0, 0],
-        pending: [0, 0, 0, 0, 0, 0, 0],
-        cancelled: [0, 0, 0, 0, 0, 0, 0]
+        completed: completedByDay,
+        pending: pendingByDay,
+        cancelled: cancelledByDay
       },
       salesOverview: {
         months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
