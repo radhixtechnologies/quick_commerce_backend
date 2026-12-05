@@ -818,15 +818,41 @@ async function updateOrderStatus(req, res) {
         }
 
         if (orderRow && (!orderRow.delivery_boy_id || orderRow.delivery_boy_id === 0)) {
+          let orderItems = [];
+          if (db.isConnected()) {
+            try {
+              orderItems = await db.query(
+                'SELECT product_name, quantity, unit_price, total_price FROM order_items WHERE order_id = ?',
+                [orderRow.id]
+              );
+            } catch (_) {}
+          }
+          let parsedAddr = {};
+          try {
+            parsedAddr = typeof orderRow.delivery_address_json === 'string'
+              ? JSON.parse(orderRow.delivery_address_json || '{}')
+              : (orderRow.delivery_address_json || {});
+          } catch (_) {
+            parsedAddr = { full_address: String(orderRow.delivery_address_json || 'Customer Address') };
+          }
+
           if (io) {
             io.emit('new_delivery_order_available', {
               orderId: orderRow.id,
               orderCode: orderRow.order_code,
               status,
-              vendorName: orderRow.vendor_name || vendorRow.business_name,
-              vendorAddress: orderRow.vendor_address || vendorRow.address,
-              totalAmount: orderRow.total_amount,
-              paymentMethod: orderRow.payment_method
+              vendorName: orderRow.vendor_name || vendorRow.business_name || 'XWayu Partner Store',
+              vendorAddress: orderRow.vendor_address || vendorRow.address || 'Store Address',
+              vendorPhone: orderRow.vendor_phone || vendorRow.phone || '',
+              customerName: orderRow.customer_name || 'XWayu Customer',
+              customerPhone: orderRow.customer_phone || '',
+              deliveryAddress: parsedAddr.full_address || parsedAddr.address || 'Customer Address',
+              distanceKm: parseFloat(orderRow.distance_km || 2.5),
+              deliveryCharge: parseFloat(orderRow.delivery_boy_earnings || orderRow.delivery_charge || 45),
+              totalAmount: parseFloat(orderRow.total_amount || 0),
+              paymentMethod: orderRow.payment_method || 'COD',
+              deliveryOtp: orderRow.delivery_otp || '1234',
+              items: orderItems
             });
           }
           const dispatchService = require('../services/dispatchService');
