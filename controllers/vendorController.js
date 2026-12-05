@@ -822,7 +822,7 @@ async function updateOrderStatus(req, res) {
           if (db.isConnected()) {
             try {
               orderItems = await db.query(
-                'SELECT product_name, quantity, unit_price, total_price FROM order_items WHERE order_id = ?',
+                'SELECT product_name, quantity, price AS unit_price, subtotal AS total_price FROM order_items WHERE order_id = ?',
                 [orderRow.id]
               );
             } catch (_) {}

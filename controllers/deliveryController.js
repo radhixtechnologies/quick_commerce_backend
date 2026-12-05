@@ -380,7 +380,7 @@ async function getAvailableOrders(req, res) {
       );
 
       for (const row of rows) {
-        const items = await db.query('SELECT product_name, quantity, unit_price, total_price FROM order_items WHERE order_id = ?', [row.id]);
+        const items = await db.query('SELECT product_name, quantity, price AS unit_price, subtotal AS total_price FROM order_items WHERE order_id = ?', [row.id]);
         orders.push({
           ...row,
           delivery_address: safeJsonParse(row.delivery_address_json, { full_address: row.delivery_address_json }),
@@ -416,7 +416,7 @@ async function getMyActiveOrder(req, res) {
         [riderId]
       );
       if (rows.length > 0) {
-        const items = await db.query('SELECT product_name, quantity, unit_price, total_price FROM order_items WHERE order_id = ?', [rows[0].id]);
+        const items = await db.query('SELECT product_name, quantity, price AS unit_price, subtotal AS total_price FROM order_items WHERE order_id = ?', [rows[0].id]);
         order = { ...rows[0], delivery_address: safeJsonParse(rows[0].delivery_address_json, {}), items };
       }
     } else {
