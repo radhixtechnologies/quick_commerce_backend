@@ -9,39 +9,39 @@
    ========================================================================== */
 
 :root {
-  /* 4-Color Luxury System (0.82 Opacity matching #F58331 tone) */
-  --espresso-brown: rgba(59, 35, 20, 0.82);
-  --warm-brown: rgba(92, 58, 33, 0.82);
+  /* 4-Color Luxury System (0.81 Opacity) */
+  --espresso-brown: rgba(59, 35, 20, 0.81);
+  --warm-brown: rgba(92, 58, 33, 0.81);
   --brown-border: rgba(255, 255, 255, 0.12);
   
-  --primary-orange: rgba(249, 115, 22, 0.82);
-  --primary-orange-hover: rgba(234, 88, 12, 0.82);
-  --orange-soft: rgba(255, 237, 213, 0.82);
+  --primary-orange: rgba(249, 115, 22, 0.81);
+  --primary-orange-hover: rgba(234, 88, 12, 0.81);
+  --orange-soft: rgba(255, 237, 213, 0.81);
   
-  --royal-gold: rgba(217, 119, 6, 0.82);
-  --bright-gold: rgba(245, 158, 11, 0.82);
-  --gold-soft: rgba(254, 243, 199, 0.82);
+  --royal-gold: rgba(217, 119, 6, 0.81);
+  --bright-gold: rgba(245, 158, 11, 0.81);
+  --gold-soft: rgba(254, 243, 199, 0.81);
   
-  --sky-blue: rgba(14, 165, 233, 0.82);
-  --sky-blue-light: rgba(224, 242, 254, 0.82);
-  --bg-canvas: rgba(244, 249, 253, 0.82);
+  --sky-blue: rgba(14, 165, 233, 0.81);
+  --sky-blue-light: rgba(224, 242, 254, 0.81);
+  --bg-canvas: rgba(244, 249, 253, 0.81);
   
-  --bg-white: rgba(255, 255, 255, 0.82);
-  --text-dark: rgba(30, 27, 24, 0.82);
-  --text-muted: rgba(100, 116, 139, 0.82);
-  --text-light: rgba(148, 163, 184, 0.82);
-  --border-color: rgba(226, 232, 240, 0.82);
-  --border-light: rgba(241, 245, 249, 0.82);
+  --bg-white: rgba(255, 255, 255, 0.81);
+  --text-dark: rgba(30, 27, 24, 0.81);
+  --text-muted: rgba(100, 116, 139, 0.81);
+  --text-light: rgba(148, 163, 184, 0.81);
+  --border-color: rgba(226, 232, 240, 0.81);
+  --border-light: rgba(241, 245, 249, 0.81);
   
   /* Semantic Badges */
-  --badge-green-bg: rgba(220, 252, 231, 0.82);
-  --badge-green-text: rgba(22, 163, 74, 0.82);
-  --badge-amber-bg: rgba(254, 243, 199, 0.82);
-  --badge-amber-text: rgba(217, 119, 6, 0.82);
-  --badge-blue-bg: rgba(224, 242, 254, 0.82);
-  --badge-blue-text: rgba(14, 165, 233, 0.82);
-  --badge-red-bg: rgba(254, 226, 226, 0.82);
-  --badge-red-text: rgba(220, 38, 38, 0.82);
+  --badge-green-bg: rgba(220, 252, 231, 0.81);
+  --badge-green-text: rgba(22, 163, 74, 0.81);
+  --badge-amber-bg: rgba(254, 243, 199, 0.81);
+  --badge-amber-text: rgba(217, 119, 6, 0.81);
+  --badge-blue-bg: rgba(224, 242, 254, 0.81);
+  --badge-blue-text: rgba(14, 165, 233, 0.81);
+  --badge-red-bg: rgba(254, 226, 226, 0.81);
+  --badge-red-text: rgba(220, 38, 38, 0.81);
 
   --sidebar-width: 260px;
   --header-height: 64px;
