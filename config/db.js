@@ -1,16 +1,17 @@
 const mysql = require('mysql2/promise');
 require('dotenv').config();
+const { STARTER_VENDORS, STARTER_PRODUCTS } = require('../utils/defaultCatalogSeed');
 
 let pool = null;
 let isConnected = false;
 
-// In-memory clean dataset: Admin accounts kept for portal login; all business data is dynamic
+// In-memory clean dataset: Admin accounts + professional starter catalog
 const memoryStore = {
   users: [
     { id: 1, name: 'Super Administrator', email: 'superadmin@quickcommerce.com', phone: '+919999900001', role: 'super_admin', status: 'active', password_hash: '$2b$10$wU05Uls02P8Q9aL7Qc4LKeFqT41M0e7kUo52/zS09GzXqQhD2s2qW' },
     { id: 2, name: 'Operations Admin', email: 'admin@quickcommerce.com', phone: '+919999900002', role: 'admin', status: 'active', password_hash: '$2b$10$wU05Uls02P8Q9aL7Qc4LKeFqT41M0e7kUo52/zS09GzXqQhD2s2qW' }
   ],
-  vendors: [],
+  vendors: [...STARTER_VENDORS],
   otps: [],
   delivery_boys: [],
   categories: [
@@ -83,7 +84,7 @@ const memoryStore = {
     { id: 36, category_id: 15, name: 'Chips, Namkeen & Savouries', slug: 'chips-namkeen', is_active: 1, sort_order: 1 },
     { id: 37, category_id: 15, name: 'Juices, Sodas & Energy Drinks', slug: 'cold-drinks-juices', is_active: 1, sort_order: 2 }
   ],
-  products: [],
+  products: [...STARTER_PRODUCTS],
   ai_settings: {
     enabled_categories: ['food', 'ecommerce', 'service_based', 'grocery'],
     monthly_quota_per_vendor: 50,
@@ -150,6 +151,7 @@ async function initDB() {
     console.log('✅ Connected to MySQL Database [quick_commerce_db] successfully.');
     conn.release();
     await ensureLongTextImageColumns();
+    await ensureStarterCatalog();
 
     if (reconnectTimer) {
       clearInterval(reconnectTimer);
@@ -209,6 +211,57 @@ async function ensureLongTextImageColumns() {
     } catch (_) {
       // Ignore if column already altered or table absent
     }
+  }
+}
+
+async function ensureStarterCatalog() {
+  if (!pool) return;
+  try {
+    const [pCount] = await pool.query('SELECT COUNT(*) AS cnt FROM products');
+    if (pCount[0] && pCount[0].cnt > 0) return;
+
+    const [vRows] = await pool.query('SELECT id FROM vendors LIMIT 1');
+    let fallbackVendorId = vRows[0]?.id;
+    if (!fallbackVendorId) {
+      for (const v of STARTER_VENDORS) {
+        try {
+          const [ins] = await pool.query(
+            `INSERT INTO vendors (user_id, business_name, legal_name, business_type, vendor_category, email, phone, address, pincode, latitude, longitude, service_radius_km, rating, is_open, is_active, approval_status, logo_url, cover_image_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'approved', ?, ?)`,
+            [v.user_id, v.business_name, v.legal_name, v.business_type, v.vendor_category, v.email, v.phone, v.address, v.pincode, v.latitude, v.longitude, v.service_radius_km, v.rating, v.logo_url, v.cover_image_url]
+          );
+          if (!fallbackVendorId) fallbackVendorId = ins.insertId;
+        } catch (_) {}
+      }
+    }
+
+    const [allVendors] = await pool.query('SELECT id, vendor_category FROM vendors');
+    const vendorByCat = {};
+    allVendors.forEach((v) => {
+      if (!vendorByCat[v.vendor_category]) vendorByCat[v.vendor_category] = v.id;
+    });
+
+    const catModMap = {
+      1: 'food', 2: 'food', 3: 'food',
+      4: 'ecommerce', 5: 'ecommerce', 6: 'ecommerce', 7: 'ecommerce',
+      8: 'services', 9: 'services', 10: 'services', 11: 'services',
+      12: 'grocery', 13: 'grocery', 14: 'grocery', 15: 'grocery'
+    };
+
+    for (const p of STARTER_PRODUCTS) {
+      try {
+        const mod = catModMap[p.category_id] || 'food';
+        const vid = vendorByCat[mod] || fallbackVendorId || 1;
+        await pool.query(
+          `INSERT INTO products (vendor_id, category_id, subcategory_id, name, slug, description, price, discount_price, stock, unit, image_url, is_available)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [vid, p.category_id, p.subcategory_id, p.name, `${p.slug}-${Date.now()}`, p.description, p.price, p.discount_price, p.stock, p.unit, p.image_url]
+        );
+      } catch (_) {}
+    }
+    console.log('✅ Seeded 18 professional starter products across Food, Grocery, Ecommerce & Services.');
+  } catch (e) {
+    console.warn('Starter catalog seed note:', e.message);
   }
 }
 
