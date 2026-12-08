@@ -330,6 +330,8 @@ async function renderDashboard(container) {
                 <th>Customer</th>
                 <th>Vendor</th>
                 <th>Amount</th>
+                <th>Admin Comm</th>
+                <th>Restaurant</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -432,16 +434,23 @@ async function renderDashboard(container) {
       if (res.analytics && res.analytics.recentOrders && res.analytics.recentOrders.length) {
         adminState.recentOrders = res.analytics.recentOrders;
         const tbody = document.getElementById('recentOrdersTableBody');
+        const rate = parseFloat(adminState.settings?.default_commission_rate || 15);
         if (tbody) {
-          tbody.innerHTML = adminState.recentOrders.map(o => `
+          tbody.innerHTML = adminState.recentOrders.map(o => {
+            const amt = parseFloat(o.amount || o.total_amount || 0);
+            const comm = parseFloat(o.platform_commission || 0) > 0 ? parseFloat(o.platform_commission) : Number((amt * (rate / 100)).toFixed(2));
+            const restShare = parseFloat(o.vendor_earnings || 0) > 0 ? parseFloat(o.vendor_earnings) : Number(Math.max(0, amt - comm).toFixed(2));
+            return `
             <tr>
               <td><b>${o.order_code}</b></td>
               <td>${o.customer}</td>
               <td>${o.vendor}</td>
-              <td>₹${o.amount}</td>
+              <td>₹${amt.toFixed(0)}</td>
+              <td style="color:#E53935; font-weight:700;">₹${comm.toFixed(2)}</td>
+              <td style="color:var(--primary-green); font-weight:700;">₹${restShare.toFixed(2)}</td>
               <td><span class="status-badge badge-${o.status}">${formatStatus(o.status)}</span></td>
-            </tr>
-          `).join('');
+            </tr>`;
+          }).join('');
         }
       }
     }

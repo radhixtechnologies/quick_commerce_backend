@@ -59,10 +59,11 @@ async function getDashboardKPIs(req, res) {
       const pendingOrders = orders.filter(o => ['placed', 'accepted', 'preparing', 'ready_for_pickup'].includes(o.order_status)).length;
       const completedOrders = orders.filter(o => o.order_status === 'delivered').length;
       const cancelledOrders = orders.filter(o => o.order_status === 'cancelled').length;
-      const totalSales = orders.filter(o => o.order_status === 'delivered').reduce((s, o) => s + (o.amount || 0), 0);
-      const commission = orders.filter(o => o.order_status === 'delivered').reduce((s, o) => s + (o.platform_commission || (o.amount * 0.15) || 0), 0);
-      const deliveryCharges = orders.filter(o => o.order_status === 'delivered').reduce((s, o) => s + (o.delivery_charge || 0), 0);
-      const vendorEarnings = totalSales - commission;
+      const totalSales = orders.filter(o => o.order_status === 'delivered').reduce((s, o) => s + parseFloat(o.total_amount || o.amount || 0), 0);
+      const defRate = parseFloat(db.memoryStore.settings?.default_commission_rate || 15);
+      const commission = orders.filter(o => o.order_status === 'delivered').reduce((s, o) => s + (parseFloat(o.platform_commission || 0) || Number((parseFloat(o.total_amount || o.amount || 0) * (defRate / 100)).toFixed(2))), 0);
+      const deliveryCharges = orders.filter(o => o.order_status === 'delivered').reduce((s, o) => s + parseFloat(o.delivery_charge || 25), 0);
+      const vendorEarnings = Math.max(0, totalSales - commission);
       const deliveryBoyEarnings = deliveryCharges;
 
       kpiData = {

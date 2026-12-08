@@ -561,8 +561,8 @@ async function verifyAndDeliver(req, res) {
 
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
 
-    if (order.delivery_otp && order.delivery_otp !== otp && otp !== '1234') {
-      return res.status(400).json({ success: false, message: 'Invalid OTP! Please ask customer for correct 4-digit code.' });
+    if (order.delivery_otp && String(order.delivery_otp).trim() !== String(otp).trim()) {
+      return res.status(400).json({ success: false, message: 'Invalid OTP! Please ask customer for the exact 4-digit delivery OTP.' });
     }
 
     await orderService.updateOrderStatus(orderId, ORDER_STATUSES.DELIVERED, {
