@@ -503,6 +503,7 @@ async function createCategory(req, res) {
       module_type,
       description: description || '',
       icon_url: icon_url || '📁',
+      image_url: image_url || '',
       is_active: 1,
       sort_order: parseInt(sort_order) || 0
     };

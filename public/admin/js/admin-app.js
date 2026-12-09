@@ -2808,10 +2808,40 @@ async function saveSlabAction() {
   }
 }
 
+function handleCategoryImageUpload(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 600;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      const urlInp = document.getElementById('newCategoryImageUrl');
+      const prev = document.getElementById('newCategoryImagePreview');
+      if (urlInp) urlInp.value = dataUrl;
+      if (prev) { prev.src = dataUrl; prev.style.display = 'block'; }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 async function saveCategoryAction() {
   const name = document.getElementById('newCategoryName')?.value.trim();
   const module_type = document.getElementById('newCategoryModule')?.value;
   const icon_url = document.getElementById('newCategoryIcon')?.value.trim() || '';
+  const image_url = document.getElementById('newCategoryImageUrl')?.value.trim() || '';
   const description = document.getElementById('newCategoryDesc')?.value.trim() || '';
 
   if (!name) return showToast('Please enter category name');
@@ -2819,9 +2849,15 @@ async function saveCategoryAction() {
   try {
     await apiRequest('/admin/categories', {
       method: 'POST',
-      body: JSON.stringify({ name, module_type, icon_url, description })
+      body: JSON.stringify({ name, module_type, icon_url, image_url, description })
     });
     showToast('Category created successfully!');
+    const prev = document.getElementById('newCategoryImagePreview');
+    if (prev) prev.style.display = 'none';
+    const urlInp = document.getElementById('newCategoryImageUrl');
+    if (urlInp) urlInp.value = '';
+    const fileInp = document.getElementById('newCategoryImageFile');
+    if (fileInp) fileInp.value = '';
     closeModal('addCategoryModal');
     loadModule('categories');
   } catch (err) {
