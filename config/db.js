@@ -109,7 +109,46 @@ const memoryStore = {
     { id: 3, code: 'FREESHIP', title: 'Free Delivery Above ₹199', discount_type: 'percentage', discount_value: 100.0, min_order_amount: 199.0, max_discount_amount: 50.0, usage_limit_total: 2000, used_count: 0, is_active: 1, valid_until: '2027-12-31' }
   ],
   banners: [
-    { id: 1, title: '10-Minute Grocery Delivery Guaranteed!', banner_type: 'home', image_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80', is_active: 1, sort_order: 1 }
+    {
+      id: 1,
+      title: 'Flat 40% OFF on Hot Biryani & Meals!',
+      subtitle: 'Freshly cooked & delivered in 20 mins',
+      module_type: 'food',
+      banner_type: 'home',
+      image_url: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=1200&q=80',
+      is_active: 1,
+      sort_order: 1
+    },
+    {
+      id: 2,
+      title: '₹99 Super Saver Meals • Free Delivery!',
+      subtitle: 'Order Chole Bhature, Fries, Pulao & more at ₹99',
+      module_type: 'food',
+      banner_type: 'home',
+      image_url: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=1200&q=80',
+      is_active: 1,
+      sort_order: 2
+    },
+    {
+      id: 3,
+      title: '10-Minute Fresh Grocery Delivery!',
+      subtitle: 'Farm fresh veggies, fruits & dairy at your doorstep',
+      module_type: 'grocery',
+      banner_type: 'home',
+      image_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+      is_active: 1,
+      sort_order: 1
+    },
+    {
+      id: 4,
+      title: 'Daily Needs & ₹99 Fresh Deals!',
+      subtitle: 'Milk, Paneer, Strawberries & Dry Fruits in 10 mins',
+      module_type: 'grocery',
+      banner_type: 'home',
+      image_url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1200&q=80',
+      is_active: 1,
+      sort_order: 2
+    }
   ],
   notifications: [],
   settings: {

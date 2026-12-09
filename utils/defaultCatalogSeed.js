@@ -1,4 +1,5 @@
 const STARTER_VENDORS = [
+  // ================= FOOD RESTAURANTS =================
   {
     id: 1,
     user_id: 1,
@@ -23,9 +24,57 @@ const STARTER_VENDORS = [
     cover_image_url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1000&q=80'
   },
   {
+    id: 5,
+    user_id: 1,
+    business_name: "Nizam's Biryani House",
+    legal_name: 'Nizam Royal Kitchens LLP',
+    business_type: 'food',
+    vendor_category: 'food',
+    email: 'nizam@xwayu.in',
+    phone: '+919811001105',
+    address: 'Block C, Hauz Khas Market, New Delhi',
+    pincode: '110016',
+    latitude: 28.5494,
+    longitude: 77.2001,
+    service_radius_km: 10,
+    rating: 4.9,
+    total_orders: 615,
+    total_revenue: 215000,
+    is_open: 1,
+    is_active: 1,
+    approval_status: 'approved',
+    logo_url: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80',
+    cover_image_url: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=1000&q=80'
+  },
+  {
+    id: 6,
+    user_id: 1,
+    business_name: 'OvenCraft Pizzas & Burgers',
+    legal_name: 'OvenCraft Foods Pvt Ltd',
+    business_type: 'food',
+    vendor_category: 'food',
+    email: 'ovencraft@xwayu.in',
+    phone: '+919811001106',
+    address: 'Sector 29, Leisure Valley, Gurugram',
+    pincode: '122001',
+    latitude: 28.4675,
+    longitude: 77.0631,
+    service_radius_km: 10,
+    rating: 4.7,
+    total_orders: 530,
+    total_revenue: 184000,
+    is_open: 1,
+    is_active: 1,
+    approval_status: 'approved',
+    logo_url: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=80',
+    cover_image_url: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=1000&q=80'
+  },
+
+  // ================= GROCERY STORES =================
+  {
     id: 2,
     user_id: 1,
-    business_name: 'XWayu Fresh Mart',
+    business_name: 'XWayu Fresh Mart (10-Min)',
     legal_name: 'XWayu Daily Needs Retail',
     business_type: 'grocery',
     vendor_category: 'grocery',
@@ -45,6 +94,54 @@ const STARTER_VENDORS = [
     logo_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80',
     cover_image_url: 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=1000&q=80'
   },
+  {
+    id: 7,
+    user_id: 1,
+    business_name: 'Mother Dairy & Farm Fresh',
+    legal_name: 'FarmFresh Dairy Mart',
+    business_type: 'grocery',
+    vendor_category: 'grocery',
+    email: 'farmfresh@xwayu.in',
+    phone: '+919811001107',
+    address: 'SCO 9, Sector 21 Market, Dwarka',
+    pincode: '110075',
+    latitude: 28.5562,
+    longitude: 77.0588,
+    service_radius_km: 10,
+    rating: 4.8,
+    total_orders: 740,
+    total_revenue: 192000,
+    is_open: 1,
+    is_active: 1,
+    approval_status: 'approved',
+    logo_url: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=400&q=80',
+    cover_image_url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=80'
+  },
+  {
+    id: 8,
+    user_id: 1,
+    business_name: 'Pantry & Staples Express',
+    legal_name: 'Pantry Quick Commerce',
+    business_type: 'grocery',
+    vendor_category: 'grocery',
+    email: 'pantry@xwayu.in',
+    phone: '+919811001108',
+    address: 'Main Market, Janakpuri, New Delhi',
+    pincode: '110058',
+    latitude: 28.6219,
+    longitude: 77.0878,
+    service_radius_km: 10,
+    rating: 4.8,
+    total_orders: 510,
+    total_revenue: 164000,
+    is_open: 1,
+    is_active: 1,
+    approval_status: 'approved',
+    logo_url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=400&q=80',
+    cover_image_url: 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=1000&q=80'
+  },
+
+  // ================= E-COMMERCE & SERVICES =================
   {
     id: 3,
     user_id: 1,
@@ -94,7 +191,7 @@ const STARTER_VENDORS = [
 ];
 
 const STARTER_PRODUCTS = [
-  // ================= FOOD (Vendor 1, Categories 1, 2, 3) =================
+  // ================= FOOD (Vendors 1, 5, 6 | Categories 1, 2, 3) =================
   {
     id: 1,
     vendor_id: 1,
@@ -109,12 +206,13 @@ const STARTER_PRODUCTS = [
     unit: '1 Full Combo',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.9,
     image_url: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 2,
-    vendor_id: 1,
+    vendor_id: 5,
     category_id: 1,
     subcategory_id: 2,
     name: 'Hyderabadi Dum Paneer Biryani',
@@ -126,6 +224,7 @@ const STARTER_PRODUCTS = [
     unit: '500g Handi',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.8,
     image_url: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80'
   },
@@ -143,15 +242,16 @@ const STARTER_PRODUCTS = [
     unit: '450g Bowl',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.8,
     image_url: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 4,
-    vendor_id: 1,
+    vendor_id: 6,
     category_id: 2,
     subcategory_id: 5,
-    name: 'Wood-Fired Margherita & Farm Villa Pizza (Medium)',
+    name: 'Wood-Fired Margherita & Farm Villa Pizza',
     slug: 'wood-fired-margherita-farm-pizza',
     description: 'Hand-stretched sourdough crust topped with San Marzano tomato sauce, fresh mozzarella, sweet corn, bell peppers & basil.',
     price: 449.00,
@@ -160,12 +260,13 @@ const STARTER_PRODUCTS = [
     unit: '10-inch (6 Slices)',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.7,
     image_url: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 5,
-    vendor_id: 1,
+    vendor_id: 6,
     category_id: 2,
     subcategory_id: 4,
     name: 'Double Cheese Crispy Crunch Burger Meal',
@@ -177,12 +278,13 @@ const STARTER_PRODUCTS = [
     unit: 'Burger + Fries',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.8,
     image_url: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 6,
-    vendor_id: 1,
+    vendor_id: 6,
     category_id: 3,
     subcategory_id: 7,
     name: 'Belgian Dark Chocolate Truffle Cake',
@@ -194,11 +296,85 @@ const STARTER_PRODUCTS = [
     unit: '500g Cake',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.9,
     image_url: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
   },
+  // Food ₹99 Store Specials
+  {
+    id: 19,
+    vendor_id: 1,
+    category_id: 1,
+    subcategory_id: 1,
+    name: 'Delhi Style Chole Bhature (2 Pcs)',
+    slug: 'delhi-chole-bhature-99',
+    description: 'Fluffy golden bhature served with spicy Punjabi pindi chole, pickled onions & green chilli chutney.',
+    price: 149.00,
+    discount_price: 99.00,
+    stock: 90,
+    unit: '1 Plate',
+    is_available: 1,
+    is_veg: 1,
+    food_type: 'veg',
+    rating: 4.9,
+    image_url: 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    id: 20,
+    vendor_id: 6,
+    category_id: 2,
+    subcategory_id: 6,
+    name: 'Peri-Peri Loaded Cheese Fries Bowl',
+    slug: 'peri-peri-cheese-fries-99',
+    description: 'Crispy golden French fries tossed in fiery peri-peri seasoning and drizzled with molten cheddar cheese sauce.',
+    price: 159.00,
+    discount_price: 99.00,
+    stock: 100,
+    unit: 'Regular Bowl',
+    is_available: 1,
+    is_veg: 1,
+    food_type: 'veg',
+    rating: 4.8,
+    image_url: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    id: 21,
+    vendor_id: 5,
+    category_id: 1,
+    subcategory_id: 2,
+    name: 'Classic Veg Pulao & Boondi Raita Mini',
+    slug: 'classic-veg-pulao-mini-99',
+    description: 'Fragrant basmati rice cooked with garden peas, carrots, whole spices & served with chilled boondi raita.',
+    price: 149.00,
+    discount_price: 99.00,
+    stock: 80,
+    unit: '300g Bowl',
+    is_available: 1,
+    is_veg: 1,
+    food_type: 'veg',
+    rating: 4.7,
+    image_url: 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    id: 22,
+    vendor_id: 6,
+    category_id: 3,
+    subcategory_id: 8,
+    name: 'Warm Belgian Choco Lava Cup',
+    slug: 'warm-choco-lava-cup-99',
+    description: 'Freshly baked soft chocolate sponge filled with warm, gooey dark chocolate molten center.',
+    price: 129.00,
+    discount_price: 99.00,
+    stock: 75,
+    unit: '1 Cup',
+    is_available: 1,
+    is_veg: 1,
+    food_type: 'veg',
+    rating: 4.9,
+    image_url: 'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&w=800&q=80'
+  },
 
-  // ================= GROCERY (Vendor 2, Categories 12, 13, 14, 15) =================
+  // ================= GROCERY (Vendors 2, 7, 8 | Categories 12, 13, 14, 15) =================
   {
     id: 7,
     vendor_id: 2,
@@ -213,6 +389,7 @@ const STARTER_PRODUCTS = [
     unit: '1 kg',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.8,
     image_url: 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=800&q=80'
   },
@@ -230,12 +407,13 @@ const STARTER_PRODUCTS = [
     unit: '1 kg (5-6 pcs)',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.9,
     image_url: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 9,
-    vendor_id: 2,
+    vendor_id: 7,
     category_id: 13,
     subcategory_id: 32,
     name: 'Amul Gold Full Cream Fresh Milk',
@@ -247,12 +425,13 @@ const STARTER_PRODUCTS = [
     unit: '1 Litre',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.9,
     image_url: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 10,
-    vendor_id: 2,
+    vendor_id: 7,
     category_id: 13,
     subcategory_id: 33,
     name: 'Fresh Malai Paneer Block',
@@ -264,12 +443,13 @@ const STARTER_PRODUCTS = [
     unit: '200 g',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.8,
     image_url: 'https://images.unsplash.com/photo-1631452180775-7c5d27762a3d?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 11,
-    vendor_id: 2,
+    vendor_id: 8,
     category_id: 14,
     subcategory_id: 34,
     name: 'Aashirvaad Shudh Chakki Whole Wheat Atta',
@@ -281,12 +461,13 @@ const STARTER_PRODUCTS = [
     unit: '5 kg Pack',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.9,
     image_url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80'
   },
   {
     id: 12,
-    vendor_id: 2,
+    vendor_id: 8,
     category_id: 15,
     subcategory_id: 37,
     name: 'Real Cold-Pressed Valencia Orange Juice',
@@ -298,8 +479,45 @@ const STARTER_PRODUCTS = [
     unit: '1 Litre',
     is_available: 1,
     is_veg: 1,
+    food_type: 'veg',
     rating: 4.7,
     image_url: 'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    id: 23,
+    vendor_id: 2,
+    category_id: 12,
+    subcategory_id: 31,
+    name: 'Fresh Mahabaleshwar Strawberries Box',
+    slug: 'fresh-strawberries-box-99',
+    description: 'Sweet, juicy hand-sorted red strawberries packed fresh in breathable punnets.',
+    price: 149.00,
+    discount_price: 99.00,
+    stock: 65,
+    unit: '200 g Box',
+    is_available: 1,
+    is_veg: 1,
+    food_type: 'veg',
+    rating: 4.9,
+    image_url: 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    id: 24,
+    vendor_id: 8,
+    category_id: 15,
+    subcategory_id: 36,
+    name: 'Roasted & Salted California Almonds',
+    slug: 'california-almonds-pack-99',
+    description: 'Crunchy, lightly salted California almonds rich in Vitamin E and healthy protein.',
+    price: 145.00,
+    discount_price: 99.00,
+    stock: 120,
+    unit: '100 g Pouch',
+    is_available: 1,
+    is_veg: 1,
+    food_type: 'veg',
+    rating: 4.8,
+    image_url: 'https://images.unsplash.com/photo-1508061253366-f7da158b6d46?auto=format&fit=crop&w=800&q=80'
   },
 
   // ================= E-COMMERCE (Vendor 3, Categories 4, 5, 6, 7) =================

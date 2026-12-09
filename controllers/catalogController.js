@@ -100,12 +100,39 @@ async function getProducts(req, res) {
       sql += ' ORDER BY p.is_featured DESC, p.id DESC';
       products = await db.query(sql, params);
     } else {
+      const catById = {};
+      (db.memoryStore.categories || []).forEach((c) => { catById[c.id] = c; });
+      const vendorById = {};
+      (db.memoryStore.vendors || []).forEach((v) => { vendorById[v.id] = v; });
+
       products = db.memoryStore.products.filter((p) => {
         if (category_id && p.category_id != category_id) return false;
         if (vendor_id && p.vendor_id != vendor_id) return false;
         if (food_type && p.food_type !== food_type) return false;
+        if (vertical) {
+          const v = vendorById[p.vendor_id];
+          const c = catById[p.category_id];
+          const vMod = (v?.vendor_category || v?.business_type || '').toLowerCase();
+          const cMod = (c?.module_type || '').toLowerCase();
+          const normVert = (vertical === 'daily_needs') ? 'grocery' : vertical.toLowerCase();
+          if (normVert === 'grocery') {
+            if (!['grocery', 'daily_needs'].includes(vMod) && !['grocery', 'daily_needs'].includes(cMod)) return false;
+          } else {
+            if (vMod !== normVert && cMod !== normVert) return false;
+          }
+        }
         if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
         return true;
+      }).map((p) => {
+        const v = vendorById[p.vendor_id];
+        const c = catById[p.category_id];
+        return {
+          ...p,
+          vendor_name: v?.business_name || 'XWayu Store',
+          vendor_category: v?.vendor_category || '',
+          vendor_rating: v?.rating || 4.8,
+          category_name: c?.name || ''
+        };
       });
     }
 
@@ -188,7 +215,20 @@ async function getVendorsList(req, res) {
         v.eta = '20-30';
       }
     } else {
-      vendors = db.memoryStore.vendors.filter((v) => !vertical || v.vendor_category === vertical || v.business_type === vertical);
+      const normVert = vertical ? ((vertical === 'daily_needs') ? 'grocery' : vertical.toLowerCase()) : null;
+      vendors = db.memoryStore.vendors
+        .filter((v) => !normVert || (v.vendor_category || '').toLowerCase() === normVert || (v.business_type || '').toLowerCase() === normVert)
+        .map((v) => {
+          const prods = (db.memoryStore.products || []).filter((p) => p.vendor_id == v.id && p.is_available !== 0);
+          return {
+            ...v,
+            logo: v.logo_url || prods[0]?.image_url || '',
+            cover_image: v.cover_image_url || prods[0]?.image_url || v.logo_url || '',
+            must_try_name: prods[0]?.name || 'Chef Special',
+            must_try_price: prods[0]?.discount_price || prods[0]?.price || 99,
+            eta: normVert === 'grocery' ? '10-12' : '20-30'
+          };
+        });
     }
 
     res.json({ success: true, count: vendors.length, vendors });
