@@ -137,7 +137,7 @@ const STARTER_VENDORS = [
     is_open: 1,
     is_active: 1,
     approval_status: 'approved',
-    logo_url: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=400&q=80',
+    logo_url: 'https://quick-commerce-backend-a3f7.onrender.com/images/aashirvaad_atta.jpg',
     cover_image_url: 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=1000&q=80'
   },
 
@@ -463,7 +463,7 @@ const STARTER_PRODUCTS = [
     is_veg: 1,
     food_type: 'veg',
     rating: 4.9,
-    image_url: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80'
+    image_url: 'https://quick-commerce-backend-a3f7.onrender.com/images/aashirvaad_atta.jpg'
   },
   {
     id: 12,
