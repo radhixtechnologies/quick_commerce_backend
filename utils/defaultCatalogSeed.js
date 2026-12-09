@@ -91,7 +91,7 @@ const STARTER_VENDORS = [
     is_open: 1,
     is_active: 1,
     approval_status: 'approved',
-    logo_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80',
+    logo_url: 'https://quick-commerce-backend-a3f7.onrender.com/images/grocery_store.jpg',
     cover_image_url: 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=1000&q=80'
   },
   {

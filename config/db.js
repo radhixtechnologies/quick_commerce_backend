@@ -135,7 +135,7 @@ const memoryStore = {
       subtitle: 'Farm fresh veggies, fruits & dairy at your doorstep',
       module_type: 'grocery',
       banner_type: 'home',
-      image_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+      image_url: 'https://quick-commerce-backend-a3f7.onrender.com/images/grocery_store.jpg',
       is_active: 1,
       sort_order: 1
     },
