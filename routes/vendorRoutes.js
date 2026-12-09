@@ -3,6 +3,10 @@ const router = express.Router();
 const vendorController = require('../controllers/vendorController');
 const catalogController = require('../controllers/catalogController');
 const uploadRoutes = require('./uploadRoutes');
+const { optionalAuthenticate } = require('../middlewares/authMiddleware');
+
+// Decode Bearer JWT into req.user when provided so req.user.vendorId is respected
+router.use(optionalAuthenticate);
 
 // 1. Auth & Onboarding with OTP
 router.post('/auth/send-otp', vendorController.sendOtp);
