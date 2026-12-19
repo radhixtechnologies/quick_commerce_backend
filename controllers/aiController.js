@@ -181,10 +181,13 @@ function callGeminiNanoBananaImage(prompt) {
   });
 }
 
-// Real-time Wikipedia + Wikimedia Commons HD Photo Search (verified JPEG/PNG URLs)
-function fetchJsonGet(url) {
+// Real-time Relevance-Scored HD Photo Search (Wikipedia + Wikimedia Commons + TheMealDB + OpenFoodFacts)
+function fetchJsonGet(url, timeoutMs = 9000) {
   return new Promise((resolve) => {
     const req = https.get(url, { headers: { 'User-Agent': 'XwayuQuickCommerce/1.0 (https://quick-commerce-backend-a3f7.onrender.com)' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return fetchJsonGet(res.headers.location, timeoutMs).then(resolve);
+      }
       let data = '';
       res.on('data', (c) => data += c);
       res.on('end', () => {
@@ -192,40 +195,224 @@ function fetchJsonGet(url) {
       });
     });
     req.on('error', () => resolve(null));
-    req.setTimeout(5000, () => { req.destroy(); resolve(null); });
+    req.setTimeout(timeoutMs, () => { req.destroy(); resolve(null); });
   });
 }
 
-async function searchWikiImages(query) {
-  const results = [];
-  const q1 = encodeURIComponent(query);
-  const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&generator=search&gsrsearch=${q1}&gsrlimit=6&pithumbsize=960`;
-  const commonsUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${q1}&gsrlimit=8&prop=imageinfo&iiprop=url|mime&iiurlwidth=800&format=json`;
+const JUNK_IMAGE_WORDS = [
+  'dome', 'church', 'cathedral', 'temple', 'mosque', 'building', 'architecture',
+  'map', 'flag', 'logo', 'icon', 'diagram', 'chart', 'graph', 'portrait',
+  'person', 'man_', 'woman_', 'street', 'station', 'city', 'town', 'village',
+  'river', 'mountain', 'valley', 'album', 'film', 'movie', 'book', 'poster',
+  'coin', 'stamp', 'coat_of_arms', 'painting', 'drawing', 'sketch', 'cartoon',
+  'hildegardplatz', 'market_at', 'supermarket_aisle'
+];
 
-  const [wikiJson, commonsJson] = await Promise.all([fetchJsonGet(wikiUrl), fetchJsonGet(commonsUrl)]);
+const CONFLICTING_PROTEIN_WORDS = ['chicken', 'mutton', 'lamb', 'beef', 'pork', 'fish', 'prawn', 'shrimp', 'egg'];
 
-  if (wikiJson?.query?.pages) {
-    for (const p of Object.values(wikiJson.query.pages)) {
-      const src = p.thumbnail?.source;
-      if (src && /\.(jpe?g|png|webp)(\?|$)/i.test(src)) results.push(src);
+function scoreImageCandidate(query, title, url, baseRank = 0) {
+  const qLower = query.toLowerCase().trim();
+  const titleLower = `${title || ''} ${url || ''}`.toLowerCase();
+
+  if (!url || !/\.(jpe?g|png|webp)(\?|$)/i.test(url)) return -9999;
+  if (JUNK_IMAGE_WORDS.some((w) => titleLower.includes(w))) return -9999;
+
+  const stopWords = new Set(['fresh', 'organic', 'desi', 'special', 'royal', 'classic', 'the', 'and', 'with', 'in', 'of', 'for', '1kg', '500g', '250g']);
+  const tokens = qLower
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !stopWords.has(t));
+
+  let score = Math.max(0, 25 - baseRank);
+
+  // Exact phrase match bonus
+  const cleanPhrase = tokens.join(' ');
+  const normTitle = titleLower.replace(/[^a-z0-9\s]/g, ' ');
+  if (cleanPhrase && normTitle.includes(cleanPhrase)) {
+    score += 120;
+  }
+
+  // Per-token match scoring
+  let matchedTokens = 0;
+  for (const tok of tokens) {
+    if (normTitle.includes(tok)) {
+      matchedTokens += 1;
+      score += 60;
+    }
+  }
+  if (tokens.length > 0 && matchedTokens === 0) {
+    score -= 80;
+  }
+
+  // Prevent meat dishes from matching veg queries (e.g., chicken tikka masala for paneer butter masala)
+  for (const prot of CONFLICTING_PROTEIN_WORDS) {
+    if (!qLower.includes(prot) && normTitle.includes(prot)) {
+      score -= 150;
     }
   }
 
-  if (commonsJson?.query?.pages) {
-    for (const p of Object.values(commonsJson.query.pages)) {
-      const info = p.imageinfo?.[0];
-      const src = info?.thumburl || info?.url;
-      const mime = (info?.mime || '').toLowerCase();
-      if (src && (mime.startsWith('image/jpeg') || mime.startsWith('image/png') || mime.startsWith('image/webp'))) {
-        results.push(src);
+  // Prefer clean white-background / studio food & product shots
+  if (normTitle.includes('on white') || normTitle.includes('white background') || normTitle.includes('isolated')) score += 45;
+  if (normTitle.includes('mixed_')) score -= 35;
+  if (normTitle.includes('curry') || normTitle.includes('dish') || normTitle.includes('masala') || normTitle.includes('bowl')) score += 10;
+
+  return score;
+}
+
+async function searchWikiImages(query, category = 'food') {
+  const candidates = [];
+  const norm = (query || '').trim();
+  if (!norm) return [];
+
+  const qExact = encodeURIComponent(norm);
+  const qContextual = encodeURIComponent(
+    category === 'grocery' ? `${norm} fruit vegetable grocery` : `${norm} food dish`
+  );
+
+  const wikiExactUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(norm.replace(/\s+/g, '_'))}`;
+  const wikiSearchUrl = `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&generator=search&gsrsearch=${qExact}&gsrlimit=6&pithumbsize=960`;
+  const commonsExactUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${qExact}&gsrlimit=12&prop=imageinfo&iiprop=url|mime&iiurlwidth=800&format=json`;
+  const commonsCtxUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${qContextual}&gsrlimit=8&prop=imageinfo&iiprop=url|mime&iiurlwidth=800&format=json`;
+
+  const extraPromises = [];
+  if (category === 'food') {
+    extraPromises.push(fetchJsonGet(`https://www.themealdb.com/api/json/v1/1/search.php?s=${qExact}`, 7000));
+  } else if (category === 'grocery' && norm.split(/\s+/).length >= 2) {
+    extraPromises.push(fetchJsonGet(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${qExact}&search_simple=1&action=process&json=1&page_size=6`, 8000));
+  } else {
+    extraPromises.push(Promise.resolve(null));
+  }
+
+  const [wikiExact, wikiSearch, commonsExact, commonsCtx, extraJson] = await Promise.all([
+    fetchJsonGet(wikiExactUrl, 7000),
+    fetchJsonGet(wikiSearchUrl, 8000),
+    fetchJsonGet(commonsExactUrl, 9000),
+    fetchJsonGet(commonsCtxUrl, 9000),
+    ...extraPromises
+  ]);
+
+  // 1. Direct Wikipedia article summary image (very high accuracy for single items like Onion, Paneer, Biryani)
+  if (wikiExact?.type === 'standard' && wikiExact?.originalimage?.source) {
+    const src = wikiExact.thumbnail?.source || wikiExact.originalimage.source;
+    candidates.push({ url: src, score: scoreImageCandidate(norm, wikiExact.title || norm, src, 0) + 40 });
+  }
+
+  // 2. TheMealDB / OpenFoodFacts real product photos
+  if (category === 'food' && Array.isArray(extraJson?.meals)) {
+    extraJson.meals.slice(0, 4).forEach((m, idx) => {
+      if (m.strMealThumb) {
+        candidates.push({
+          url: m.strMealThumb,
+          score: scoreImageCandidate(norm, m.strMeal || norm, m.strMealThumb, idx) + 70
+        });
+      }
+    });
+  } else if (category === 'grocery' && Array.isArray(extraJson?.products)) {
+    extraJson.products.slice(0, 5).forEach((p, idx) => {
+      const src = p.image_front_url || p.image_url;
+      if (src) {
+        candidates.push({
+          url: src,
+          score: scoreImageCandidate(norm, p.product_name || norm, src, idx) + 55
+        });
+      }
+    });
+  }
+
+  // 3. Wikipedia search results (preserve gsrsearch index)
+  if (wikiSearch?.query?.pages) {
+    for (const p of Object.values(wikiSearch.query.pages)) {
+      const src = p.thumbnail?.source;
+      if (src) {
+        candidates.push({ url: src, score: scoreImageCandidate(norm, p.title || '', src, p.index || 5) });
       }
     }
   }
 
-  return [...new Set(results)];
+  // 4. Wikimedia Commons exact & contextual search results
+  for (const resObj of [commonsExact, commonsCtx]) {
+    if (resObj?.query?.pages) {
+      for (const p of Object.values(resObj.query.pages)) {
+        const info = p.imageinfo?.[0];
+        const src = info?.thumburl || info?.url;
+        const mime = (info?.mime || '').toLowerCase();
+        if (src && (mime.startsWith('image/jpeg') || mime.startsWith('image/png') || mime.startsWith('image/webp'))) {
+          candidates.push({ url: src, score: scoreImageCandidate(norm, p.title || '', src, p.index || 6) });
+        }
+      }
+    }
+  }
+
+  // Sort by highest relevance score, filter out junk, and deduplicate ignoring query params
+  const seenBaseUrls = new Set();
+  const sorted = [];
+  for (const c of candidates.filter((x) => x.score > -100).sort((a, b) => b.score - a.score)) {
+    const base = c.url.split('?')[0];
+    if (!seenBaseUrls.has(base)) {
+      seenBaseUrls.add(base);
+      sorted.push(c.url);
+    }
+  }
+
+  return sorted;
 }
 
-// Multi-tier Studio Image Resolver: Gemini Nano Banana -> Verified Wikimedia HD Photos
+function fetchAiImageBuffer(imageUrl, timeoutMs = 15000, redirects = 0) {
+  return new Promise((resolve) => {
+    if (!imageUrl || typeof imageUrl !== 'string') return resolve(null);
+    const req = https.get(
+      imageUrl,
+      { headers: { 'User-Agent': 'XwayuStudioAI/1.0 (https://quick-commerce-backend-a3f7.onrender.com)' } },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < 4) {
+          return resolve(fetchAiImageBuffer(res.headers.location, timeoutMs, redirects + 1));
+        }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          console.warn('AI image HTTP status:', res.statusCode, imageUrl.slice(0, 80));
+          return resolve(null);
+        }
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          const ct = (res.headers['content-type'] || 'image/jpeg').split(';')[0].trim().toLowerCase();
+          if (!ct.startsWith('image/')) {
+            console.warn('AI image non-image CT:', ct);
+            return resolve(null);
+          }
+          resolve(buf.length > 4000 ? { buffer: buf, mimeType: ct === 'image/jpg' ? 'image/jpeg' : ct } : null);
+        });
+      }
+    );
+    req.on('error', (e) => { console.warn('AI image req err:', e.message); resolve(null); });
+    req.setTimeout(timeoutMs, () => { console.warn('AI image timeout'); req.destroy(); resolve(null); });
+  });
+}
+
+// Studio AI Image Generator via Pollinations (commercial e-commerce / restaurant menu style)
+async function generateStudioAiImage(productName, category = 'food') {
+  const norm = (productName || 'Special Item').trim();
+  let studioPrompt;
+  if (category === 'grocery') {
+    studioPrompt = `fresh ${norm}, clean white studio background, commercial grocery product photo, 4k`;
+  } else if (category === 'food') {
+    studioPrompt = `${norm}, appetizing restaurant dish in bowl, warm studio food photography, 4k`;
+  } else {
+    studioPrompt = `${norm}, clean commercial studio product photo, light background, 4k`;
+  }
+
+  const seed = Math.floor(Math.random() * 900000) + 1000;
+  const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(studioPrompt)}?width=800&height=800&nologo=true&seed=${seed}`;
+  try {
+    const fetched = await fetchAiImageBuffer(aiUrl, 25000);
+    if (fetched?.buffer) {
+      return `data:${fetched.mimeType};base64,${fetched.buffer.toString('base64')}`;
+    }
+  } catch (_) {}
+  return null;
+}
+
+// Multi-tier Studio Image Resolver: Gemini Nano Banana -> Studio AI Image -> Verified Relevance-Scored HD Photos
 async function resolveDishImages(productName, category = 'food') {
   const norm = (productName || 'Special Item').trim();
   const cleanCat = category === 'food' ? 'dish' : (category === 'grocery' ? 'fresh grocery item' : 'commercial product');
@@ -237,19 +424,32 @@ async function resolveDishImages(productName, category = 'food') {
     return { primary: nanoImg, angles: [nanoImg], source: 'Google Gemini Nano Banana' };
   }
 
-  // Tier 2: Verified real-time Wikimedia HD search for exact product name
-  let images = await searchWikiImages(norm);
+  // Tier 2: Commercial Studio AI Image + Relevance-scored HD Search in parallel
+  const [studioImg, wikiImages] = await Promise.all([
+    generateStudioAiImage(norm, category),
+    searchWikiImages(norm, category)
+  ]);
+
+  let images = wikiImages;
   if (images.length === 0 && norm.split(/\s+/).length > 2) {
-    // Retry with core 2 keywords (e.g. "tandoori chicken leg" -> "tandoori chicken")
     const shorter = norm.split(/\s+/).slice(0, 2).join(' ');
-    images = await searchWikiImages(shorter);
+    images = await searchWikiImages(shorter, category);
   }
   if (images.length === 0 && norm.split(/\s+/).length > 1) {
     const firstWord = norm.split(/\s+/)[0];
-    images = await searchWikiImages(`${firstWord} ${cleanCat}`);
+    images = await searchWikiImages(firstWord, category);
   }
+
+  if (studioImg) {
+    return {
+      primary: studioImg,
+      angles: [studioImg, ...images.slice(0, 3)],
+      source: 'Xwayu Studio AI'
+    };
+  }
+
   if (images.length === 0) {
-    images = await searchWikiImages(category === 'grocery' ? 'fresh vegetables fruits basket' : 'gourmet indian restaurant dish');
+    images = await searchWikiImages(category === 'grocery' ? 'fresh vegetables' : 'indian food dish', category);
   }
 
   const primary = images[0] || 'https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg';
