@@ -177,6 +177,7 @@ async function initDB() {
       password: process.env.DB_PASSWORD || '',
       database: process.env.DB_NAME || 'quick_commerce_db',
       port: Number(process.env.DB_PORT) || 3306,
+      charset: 'utf8mb4',
       ...(process.env.DB_SSL === 'true'
         ? { ssl: { rejectUnauthorized: false } }
         : {}),
