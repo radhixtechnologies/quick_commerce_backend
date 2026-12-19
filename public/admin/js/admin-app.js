@@ -174,6 +174,14 @@ function setupNavigation() {
 }
 
 window.toggleAdminDrawer = function(forceOpen) {
+  if (window.innerWidth > 960) {
+    if (typeof forceOpen === 'boolean') {
+      document.body.classList.toggle('sidebar-collapsed', !forceOpen);
+    } else {
+      document.body.classList.toggle('sidebar-collapsed');
+    }
+    return;
+  }
   const sidebar = document.querySelector('aside.sidebar');
   const backdrop = document.getElementById('adminDrawerBackdrop');
   if (!sidebar) return;

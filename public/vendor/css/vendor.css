@@ -711,7 +711,7 @@ input:checked + .slider:before {
 
 /* Responsive */
 .mobile-menu-btn {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 40px;
@@ -725,6 +725,28 @@ input:checked + .slider:before {
   cursor: pointer;
   flex-shrink: 0;
   box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.mobile-menu-btn:hover {
+  background: #F8F9FA;
+}
+
+.vendor-sidebar {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vendor-main {
+  transition: margin-left 0.28s cubic-bezier(0.16, 1, 0.3, 1), width 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.sidebar-collapsed .vendor-sidebar {
+  transform: translateX(-100%);
+}
+
+body.sidebar-collapsed .vendor-main {
+  margin-left: 0;
+  width: 100%;
 }
 
 .drawer-backdrop {

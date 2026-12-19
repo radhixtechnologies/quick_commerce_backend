@@ -658,7 +658,7 @@ table.custom-table tr:hover {
 
 /* RESPONSIVE BREAKPOINTS */
 .mobile-menu-btn {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 40px;
@@ -672,6 +672,28 @@ table.custom-table tr:hover {
   cursor: pointer;
   flex-shrink: 0;
   box-shadow: var(--shadow-sm);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.mobile-menu-btn:hover {
+  background: var(--bg-canvas);
+}
+
+aside.sidebar {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+main.main-content {
+  transition: margin-left 0.28s cubic-bezier(0.16, 1, 0.3, 1), width 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.sidebar-collapsed aside.sidebar {
+  transform: translateX(-100%);
+}
+
+body.sidebar-collapsed main.main-content {
+  margin-left: 0;
+  width: 100%;
 }
 
 .drawer-backdrop {

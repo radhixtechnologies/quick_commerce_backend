@@ -623,6 +623,14 @@ function initNavigation() {
 }
 
 window.toggleVendorDrawer = function(forceOpen) {
+  if (window.innerWidth > 960) {
+    if (typeof forceOpen === 'boolean') {
+      document.body.classList.toggle('sidebar-collapsed', !forceOpen);
+    } else {
+      document.body.classList.toggle('sidebar-collapsed');
+    }
+    return;
+  }
   const sidebar = document.querySelector('.vendor-sidebar');
   const backdrop = document.getElementById('vendorDrawerBackdrop');
   if (!sidebar) return;
