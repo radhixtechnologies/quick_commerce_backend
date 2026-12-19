@@ -275,8 +275,8 @@ async function ensureStarterCatalog() {
       for (const v of STARTER_VENDORS) {
         try {
           const [ins] = await pool.query(
-            `INSERT INTO vendors (user_id, business_name, legal_name, business_type, vendor_category, email, phone, address, pincode, latitude, longitude, service_radius_km, rating, is_open, is_active, approval_status, logo_url, cover_image_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'approved', ?, ?)`,
+            `INSERT INTO vendors (user_id, business_name, legal_name, business_type, vendor_category, email, phone, address, pincode, latitude, longitude, service_radius_km, rating, is_open, approval_status, logo_url, cover_image_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?)`,
             [fallbackUserId, v.business_name, v.legal_name, v.business_type, v.vendor_category, v.email, v.phone, v.address, v.pincode, v.latitude, v.longitude, v.service_radius_km, v.rating, v.logo_url, v.cover_image_url]
           );
           if (!fallbackVendorId) fallbackVendorId = ins.insertId;
@@ -308,7 +308,9 @@ async function ensureStarterCatalog() {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           [vid, p.category_id, p.subcategory_id, p.name, `${p.slug}-${Date.now()}`, p.description, p.price, p.discount_price, p.stock, p.unit, p.image_url]
         );
-      } catch (_) {}
+      } catch (err) {
+        console.warn('Starter product seed err:', err.message);
+      }
     }
     console.log('✅ Seeded 18 professional starter products across Food, Grocery, Ecommerce & Services.');
   } catch (e) {
