@@ -349,6 +349,11 @@ function loadModule(moduleName) {
 // -----------------------------------------------------------------------------
 // 4.1 DASHBOARD RENDERER (12 KPI Cards, Charts, Split Table)
 // -----------------------------------------------------------------------------
+async function updateAdminOrdersBadge(count) {
+  const el = document.getElementById('adminOrdersBadge');
+  if (el) el.textContent = String(Math.max(0, parseInt(count, 10) || 0));
+}
+
 async function renderDashboard(container) {
   container.innerHTML = `
     <!-- 12 KPI CARDS -->
@@ -476,6 +481,7 @@ async function renderDashboard(container) {
     if (res && res.kpis) {
       adminState.kpis = res.kpis;
       renderKPIs();
+      updateAdminOrdersBadge(res.kpis.pendingOrders ?? res.kpis.totalOrders ?? 0);
       if (res.analytics && res.analytics.orderStatistics && charts.orderStats) {
         const os = res.analytics.orderStatistics;
         charts.orderStats.data.labels = os.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -1773,6 +1779,7 @@ async function renderOrders(container) {
   } catch (e) {
     allLoadedOrders = [];
   }
+  updateAdminOrdersBadge(allLoadedOrders.filter(o => !['delivered', 'cancelled'].includes((o.order_status || '').toLowerCase())).length);
 
   container.innerHTML = `
     <div class="card-panel">
