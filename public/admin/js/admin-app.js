@@ -173,6 +173,39 @@ function setupNavigation() {
   });
 }
 
+function cleanCategoryIcon(raw, label = '', fallback = '📁') {
+  const s = String(raw || '').trim();
+  const isMojibake = !s || /[ðâÃ]|[\u0080-\u009f]/.test(s);
+  if (!isMojibake) return s;
+  const l = String(label || '').toLowerCase();
+  if (l.includes('fruit') && !l.includes('veg')) return '🍎';
+  if (l.includes('vegetable')) return '🥦';
+  if (l.includes('herb') || l.includes('exotic')) return '🌿';
+  if (l.includes('milk') || l.includes('dairy')) return '🥛';
+  if (l.includes('paneer') || l.includes('tofu') || l.includes('cheese')) return '🧀';
+  if (l.includes('egg')) return '🥚';
+  if (l.includes('butter') || l.includes('curd') || l.includes('yogurt')) return '🧈';
+  if (l.includes('chip') || l.includes('potato')) return '🍟';
+  if (l.includes('namkeen') || l.includes('snack')) return '🥨';
+  if (l.includes('biscuit') || l.includes('cookie')) return '🍪';
+  if (l.includes('juice') || l.includes('smoothie')) return '🧃';
+  if (l.includes('energy') || l.includes('soda')) return '⚡';
+  if (l.includes('drink') || l.includes('beverage')) return '🥤';
+  if (l.includes('atta') || l.includes('rice') || l.includes('dal') || l.includes('grain')) return '🌾';
+  if (l.includes('biryani')) return '🍛';
+  if (l.includes('pizza') || l.includes('burger') || l.includes('fast food')) return '🍕';
+  if (l.includes('cake') || l.includes('bakery') || l.includes('dessert')) return '🎂';
+  if (l.includes('north indian') || l.includes('thali') || l.includes('meal')) return '🍲';
+  if (l.includes('fashion') || l.includes('apparel')) return '👕';
+  if (l.includes('electronic') || l.includes('mobile') || l.includes('gadget')) return '📱';
+  if (l.includes('home') && l.includes('kitchen')) return '🍳';
+  if (l.includes('beauty') || l.includes('care')) return '💄';
+  if (l.includes('clean') || l.includes('pest')) return '🧹';
+  if (l.includes('ac') || l.includes('repair') || l.includes('electric')) return '🔧';
+  if (l.includes('salon') || l.includes('spa')) return '💇';
+  return fallback;
+}
+
 window.toggleAdminDrawer = function(forceOpen) {
   if (window.innerWidth > 960) {
     if (typeof forceOpen === 'boolean') {
@@ -1451,38 +1484,7 @@ function renderCategoriesView(container) {
             ${filteredCats.map(c => {
               const subs = c.subcategories || [];
               const modMeta = MODULE_META[c.module_type] || {};
-              const cleanIconFor = (raw, label = '', fallback = '📁') => {
-                const s = String(raw || '').trim();
-                const isMojibake = !s || /[ðâÃ]|[\u0080-\u009f]/.test(s);
-                if (!isMojibake) return s;
-                const l = String(label || '').toLowerCase();
-                if (l.includes('fruit') && !l.includes('veg')) return '🍎';
-                if (l.includes('vegetable')) return '🥦';
-                if (l.includes('herb') || l.includes('exotic')) return '🌿';
-                if (l.includes('milk') || l.includes('dairy')) return '🥛';
-                if (l.includes('paneer') || l.includes('tofu') || l.includes('cheese')) return '🧀';
-                if (l.includes('egg')) return '🥚';
-                if (l.includes('butter') || l.includes('curd') || l.includes('yogurt')) return '🧈';
-                if (l.includes('chip') || l.includes('potato')) return '🍟';
-                if (l.includes('namkeen') || l.includes('snack')) return '🥨';
-                if (l.includes('biscuit') || l.includes('cookie')) return '🍪';
-                if (l.includes('juice') || l.includes('smoothie')) return '🧃';
-                if (l.includes('energy') || l.includes('soda')) return '⚡';
-                if (l.includes('drink') || l.includes('beverage')) return '🥤';
-                if (l.includes('atta') || l.includes('rice') || l.includes('dal') || l.includes('grain')) return '🌾';
-                if (l.includes('biryani')) return '🍛';
-                if (l.includes('pizza') || l.includes('burger') || l.includes('fast food')) return '🍕';
-                if (l.includes('cake') || l.includes('bakery') || l.includes('dessert')) return '🎂';
-                if (l.includes('north indian') || l.includes('thali') || l.includes('meal')) return '🍲';
-                if (l.includes('fashion') || l.includes('apparel')) return '👕';
-                if (l.includes('electronic') || l.includes('mobile')) return '📱';
-                if (l.includes('beauty') || l.includes('care')) return '💄';
-                if (l.includes('clean') || l.includes('pest')) return '🧹';
-                if (l.includes('ac') || l.includes('repair') || l.includes('electric')) return '🔧';
-                if (l.includes('salon') || l.includes('spa')) return '💇';
-                return fallback;
-              };
-              const catIcon = cleanIconFor(c.icon_url, c.name, modMeta.icon || '📁');
+              const catIcon = cleanCategoryIcon(c.icon_url, c.name, modMeta.icon || '📁');
               const catImg = (c.image_url || '').trim();
               const hasCatImg = catImg.startsWith('http') || catImg.startsWith('/') || catImg.startsWith('data:image');
               const catThumbHtml = hasCatImg
@@ -1527,7 +1529,7 @@ function renderCategoriesView(container) {
                         <div style="display:flex; flex-wrap:wrap; gap:6px;">
                           ${subs.map(s => `
                             <span style="display:inline-flex; align-items:center; gap:5px; background:white; border:1px solid #e2e8f0; border-radius:14px; padding:3px 9px; font-size:11.5px; color:var(--navy-dark); font-weight:500;">
-                              <span>${cleanIconFor(s.icon_url, s.name, '•')}</span>
+                              <span>${cleanCategoryIcon(s.icon_url, s.name, '•')}</span>
                               <span style="${!s.is_active ? 'text-decoration:line-through; opacity:0.6;' : ''}">${s.name}</span>
                               <span onclick="toggleSubcategoryStatus(${s.id}, ${s.is_active})" title="${s.is_active ? 'Deactivate' : 'Activate'}" style="cursor:pointer; width:7px; height:7px; border-radius:50%; background:${s.is_active ? '#2E9E44' : '#E53935'}; margin-left:2px;"></span>
                               <span onclick="deleteSubcategory(${s.id}, '${s.name.replace(/'/g, "\\'")}')" title="Delete subcategory" style="cursor:pointer; color:#94a3b8; font-weight:700; font-size:12px; margin-left:2px; line-height:1;" onmouseover="this.style.color='#E53935'" onmouseout="this.style.color='#94a3b8'">&times;</span>
@@ -1574,7 +1576,7 @@ function renderCategoriesView(container) {
                   <td>#SUB-${s.id}</td>
                   <td>
                     <div style="display:flex; align-items:center; gap:8px;">
-                      <span style="font-size:16px;">${s.icon_url || '📁'}</span>
+                      <span style="font-size:16px;">${cleanCategoryIcon(s.icon_url, s.name, '📁')}</span>
                       <b>${s.name}</b>
                     </div>
                   </td>
@@ -1620,7 +1622,7 @@ function openSubcategoryModal(categoryId) {
   if (select) {
     select.innerHTML = allLoadedCategories.map(c => `
       <option value="${c.id}" ${categoryId && categoryId == c.id ? 'selected' : ''}>
-        ${c.icon_url || '📁'} ${c.name} (${(c.module_type || 'grocery').toUpperCase()})
+        ${cleanCategoryIcon(c.icon_url, c.name, '📁')} ${c.name} (${(c.module_type || 'grocery').toUpperCase()})
       </option>
     `).join('');
   }
