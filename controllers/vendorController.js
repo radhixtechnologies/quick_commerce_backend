@@ -191,6 +191,8 @@ async function registerVendor(req, res) {
       service_radius_km = 8.0,
       opening_time = '08:00:00',
       closing_time = '23:00:00',
+      logo_url = null,
+      cover_image_url = null,
       documents = {},
       bank_details = {}
     } = req.body;
@@ -239,6 +241,12 @@ async function registerVendor(req, res) {
 
     // Process any base64 document payloads into real disk files
     const processedDocuments = processDocumentsPayload(documents);
+    const mediaInputs = {};
+    if (logo_url || processedDocuments.logo) mediaInputs.logo = logo_url || processedDocuments.logo;
+    if (cover_image_url || processedDocuments.cover_image) mediaInputs.cover_image = cover_image_url || processedDocuments.cover_image;
+    const processedMedia = processDocumentsPayload(mediaInputs);
+    const resolvedLogoUrl = processedMedia.logo || processedDocuments.logo || null;
+    const resolvedCoverImageUrl = processedMedia.cover_image || processedDocuments.cover_image || null;
 
     // Prepare role-wise document verification map
     const requiredDocs = ROLE_KYC_DOCUMENTS[vendor_category] || [];
@@ -276,14 +284,16 @@ async function registerVendor(req, res) {
           address, city, state, pincode, latitude, longitude, service_radius_km,
           opening_time, closing_time, is_open, is_otp_verified, approval_status,
           pan_number, gst_number, kyc_doc_type, kyc_doc_url,
+          logo_url, cover_image_url,
           bank_name, bank_account_no, bank_ifsc, bank_account_holder,
           documents_json, document_verification_json, bank_details_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           userId, business_name, legal_name || null, vendor_category, vendor_category, resolvedEmail, phone, description || null,
           address, city, state, pincode, latitude, longitude, service_radius_km,
           opening_time, closing_time, 1,
           panNum, gstNum, kycType, kycUrl,
+          resolvedLogoUrl, resolvedCoverImageUrl,
           bName, bAcc, bIfsc, bHolder,
           JSON.stringify(processedDocuments), JSON.stringify(documentVerification), JSON.stringify(bank_details)
         ]
@@ -320,6 +330,8 @@ async function registerVendor(req, res) {
         total_orders: 0,
         total_revenue: 0,
         commission_rate: 15.0,
+        logo_url: resolvedLogoUrl,
+        cover_image_url: resolvedCoverImageUrl,
         documents_json: processedDocuments,
         document_verification_json: documentVerification,
         bank_details_json: bank_details
@@ -386,6 +398,8 @@ async function registerVendor(req, res) {
       total_orders: 0,
       total_revenue: 0,
       commission_rate: 15.0,
+      logo_url: resolvedLogoUrl,
+      cover_image_url: resolvedCoverImageUrl,
       documents_json: processedDocuments,
       document_verification_json: documentVerification,
       bank_details_json: bank_details
