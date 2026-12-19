@@ -259,6 +259,16 @@ async function ensureStarterCatalog() {
     const [pCount] = await pool.query('SELECT COUNT(*) AS cnt FROM products');
     if (pCount[0] && pCount[0].cnt > 0) return;
 
+    let [uRows] = await pool.query('SELECT id FROM users LIMIT 1');
+    let fallbackUserId = uRows[0]?.id;
+    if (!fallbackUserId) {
+      const [uIns] = await pool.query(
+        `INSERT INTO users (name, email, phone, password_hash, role, status)
+         VALUES ('Super Administrator', 'superadmin@quickcommerce.com', '+919999900001', '$2b$10$wU05Uls02P8Q9aL7Qc4LKeFqT41M0e7kUo52/zS09GzXqQhD2s2qW', 'super_admin', 'active')`
+      );
+      fallbackUserId = uIns.insertId;
+    }
+
     const [vRows] = await pool.query('SELECT id FROM vendors LIMIT 1');
     let fallbackVendorId = vRows[0]?.id;
     if (!fallbackVendorId) {
@@ -267,10 +277,12 @@ async function ensureStarterCatalog() {
           const [ins] = await pool.query(
             `INSERT INTO vendors (user_id, business_name, legal_name, business_type, vendor_category, email, phone, address, pincode, latitude, longitude, service_radius_km, rating, is_open, is_active, approval_status, logo_url, cover_image_url)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'approved', ?, ?)`,
-            [v.user_id, v.business_name, v.legal_name, v.business_type, v.vendor_category, v.email, v.phone, v.address, v.pincode, v.latitude, v.longitude, v.service_radius_km, v.rating, v.logo_url, v.cover_image_url]
+            [fallbackUserId, v.business_name, v.legal_name, v.business_type, v.vendor_category, v.email, v.phone, v.address, v.pincode, v.latitude, v.longitude, v.service_radius_km, v.rating, v.logo_url, v.cover_image_url]
           );
           if (!fallbackVendorId) fallbackVendorId = ins.insertId;
-        } catch (_) {}
+        } catch (err) {
+          console.warn('Starter vendor seed err:', err.message);
+        }
       }
     }
 
