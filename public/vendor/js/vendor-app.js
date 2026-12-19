@@ -622,7 +622,19 @@ function initNavigation() {
   });
 }
 
+window.toggleVendorDrawer = function(forceOpen) {
+  const sidebar = document.querySelector('.vendor-sidebar');
+  const backdrop = document.getElementById('vendorDrawerBackdrop');
+  if (!sidebar) return;
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !sidebar.classList.contains('open');
+  sidebar.classList.toggle('open', shouldOpen);
+  if (backdrop) backdrop.classList.toggle('active', shouldOpen);
+};
+
 function switchTab(tabName) {
+  if (window.innerWidth <= 960) {
+    window.toggleVendorDrawer(false);
+  }
   document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
   document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
 

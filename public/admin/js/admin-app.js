@@ -173,7 +173,19 @@ function setupNavigation() {
   });
 }
 
+window.toggleAdminDrawer = function(forceOpen) {
+  const sidebar = document.querySelector('aside.sidebar');
+  const backdrop = document.getElementById('adminDrawerBackdrop');
+  if (!sidebar) return;
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !sidebar.classList.contains('mobile-open');
+  sidebar.classList.toggle('mobile-open', shouldOpen);
+  if (backdrop) backdrop.classList.toggle('active', shouldOpen);
+};
+
 function loadModule(moduleName) {
+  if (window.innerWidth <= 960) {
+    window.toggleAdminDrawer(false);
+  }
   currentModule = moduleName;
   const titleElem = document.getElementById('pageTitle');
   const descElem = document.getElementById('pageDesc');

@@ -87,8 +87,12 @@
   <!-- MAIN WORKSPACE -->
   <main class="vendor-main">
     <!-- Top Header -->
+  <!-- MOBILE DRAWER BACKDROP -->
+  <div class="drawer-backdrop" id="vendorDrawerBackdrop" onclick="toggleVendorDrawer(false)"></div>
+
     <header class="vendor-header">
-      <div class="header-left">
+      <div class="header-left" style="display:flex; align-items:center; gap:12px;">
+        <button class="mobile-menu-btn" onclick="toggleVendorDrawer()" aria-label="Open menu">☰</button>
         <div class="store-info">
           <h3 id="storeHeaderTitle">Welcome, Partner Store</h3>
           <p>Let's grow your business today!</p>

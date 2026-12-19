@@ -125,14 +125,20 @@
     </div>
   </aside>
 
+  <!-- MOBILE DRAWER BACKDROP -->
+  <div class="drawer-backdrop" id="adminDrawerBackdrop" onclick="toggleAdminDrawer(false)"></div>
+
   <!-- MAIN CANVAS (Off-White #F6F8FA) -->
   <main class="main-content">
     
     <!-- TOP STICKY BAR -->
     <header class="topbar">
-      <div class="topbar-left">
-        <h1 id="pageTitle">Dashboard Overview</h1>
-        <p id="pageDesc">Here's what's happening with your platform today!</p>
+      <div class="topbar-left" style="display:flex; align-items:center; gap:12px;">
+        <button class="mobile-menu-btn" onclick="toggleAdminDrawer()" aria-label="Open menu">☰</button>
+        <div>
+          <h1 id="pageTitle">Dashboard Overview</h1>
+          <p id="pageDesc">Here's what's happening with your platform today!</p>
+        </div>
       </div>
       <div class="topbar-right">
         <!-- Live Socket.IO Status -->
