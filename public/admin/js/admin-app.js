@@ -165,11 +165,64 @@ function setupNavigation() {
   const navItems = document.querySelectorAll('.nav-item');
   navItems.forEach((item) => {
     item.addEventListener('click', () => {
+      const mod = item.getAttribute('data-module');
+      if (mod === 'categories') return; // Handled by handleCategoriesNavClick
       navItems.forEach((n) => n.classList.remove('active'));
       item.classList.add('active');
-      const mod = item.getAttribute('data-module');
       loadModule(mod);
     });
+  });
+}
+
+window.handleCategoriesNavClick = function(e) {
+  if (e) e.preventDefault();
+  const toggle = document.getElementById('categoriesNavToggle');
+  const submenu = document.getElementById('categoriesSubmenu');
+  const isOpen = submenu ? submenu.classList.contains('open') : false;
+
+  document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+  if (toggle) toggle.classList.add('active');
+
+  if (submenu) submenu.classList.toggle('open', !isOpen);
+  if (toggle) toggle.classList.toggle('open', !isOpen);
+
+  // Load categories view without closing the mobile drawer so user can tap a vertical right below
+  if (currentModule !== 'categories') {
+    loadModule('categories', true);
+  }
+};
+
+window.selectCategoryFromSidebar = function(mod) {
+  selectedCategoryModule = mod;
+  document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+  const toggle = document.getElementById('categoriesNavToggle');
+  const submenu = document.getElementById('categoriesSubmenu');
+  if (toggle) {
+    toggle.classList.add('active', 'open');
+  }
+  if (submenu) {
+    submenu.classList.add('open');
+  }
+  document.querySelectorAll('.nav-subitem').forEach((s) => {
+    s.classList.toggle('active', s.getAttribute('data-cat-mod') === mod);
+  });
+
+  if (currentModule !== 'categories') {
+    loadModule('categories');
+  } else {
+    if (window.innerWidth <= 960) window.toggleAdminDrawer(false);
+    renderCategoriesView();
+  }
+};
+
+function updateCategorySidebarCounts(total, food, ecom, serv, groc) {
+  const map = { all: total, food, ecommerce: ecom, services: serv, grocery: groc };
+  Object.keys(map).forEach((k) => {
+    const el = document.getElementById(`subcatCount-${k}`);
+    if (el) el.textContent = String(map[k] || 0);
+  });
+  document.querySelectorAll('.nav-subitem').forEach((s) => {
+    s.classList.toggle('active', s.getAttribute('data-cat-mod') === selectedCategoryModule);
   });
 }
 
@@ -223,8 +276,8 @@ window.toggleAdminDrawer = function(forceOpen) {
   if (backdrop) backdrop.classList.toggle('active', shouldOpen);
 };
 
-function loadModule(moduleName) {
-  if (window.innerWidth <= 960) {
+function loadModule(moduleName, keepDrawerOpen = false) {
+  if (!keepDrawerOpen && window.innerWidth <= 960) {
     window.toggleAdminDrawer(false);
   }
   currentModule = moduleName;
@@ -1410,6 +1463,7 @@ function renderCategoriesView(container) {
   const ecomCount = allLoadedCategories.filter(c => c.module_type === 'ecommerce').length;
   const servCount = allLoadedCategories.filter(c => c.module_type === 'services').length;
   const grocCount = allLoadedCategories.filter(c => c.module_type === 'grocery').length;
+  updateCategorySidebarCounts(totalCats, foodCount, ecomCount, servCount, grocCount);
 
   let filteredCats = allLoadedCategories;
   if (selectedCategoryModule !== 'all') {
@@ -1441,25 +1495,6 @@ function renderCategoriesView(container) {
             <span>➕</span> Add Category
           </button>
         </div>
-      </div>
-
-      <!-- 4 VERTICALS FILTER TABS -->
-      <div class="filter-tabs-row" style="margin-bottom:16px;">
-        <button class="filter-tab ${selectedCategoryModule === 'all' ? 'active' : ''}" onclick="filterCategoryModule('all')">
-          All Verticals (${totalCats})
-        </button>
-        <button class="filter-tab ${selectedCategoryModule === 'food' ? 'active' : ''}" onclick="filterCategoryModule('food')">
-          🍔 Food (${foodCount})
-        </button>
-        <button class="filter-tab ${selectedCategoryModule === 'ecommerce' ? 'active' : ''}" onclick="filterCategoryModule('ecommerce')">
-          🛍️ E-Commerce (${ecomCount})
-        </button>
-        <button class="filter-tab ${selectedCategoryModule === 'services' ? 'active' : ''}" onclick="filterCategoryModule('services')">
-          🛠️ Service Based (${servCount})
-        </button>
-        <button class="filter-tab ${selectedCategoryModule === 'grocery' ? 'active' : ''}" onclick="filterCategoryModule('grocery')">
-          🥦 Grocery (${grocCount})
-        </button>
       </div>
 
       <!-- VIEW MODE SWITCHER & COUNTS -->

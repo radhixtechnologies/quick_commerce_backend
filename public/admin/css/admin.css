@@ -183,6 +183,63 @@ aside.sidebar {
   border-radius: 12px;
 }
 
+.nav-arrow {
+  margin-left: auto;
+  font-size: 13px;
+  opacity: 0.85;
+  transition: transform 0.22s ease;
+}
+
+.nav-has-submenu.open .nav-arrow {
+  transform: rotate(90deg);
+}
+
+.nav-submenu {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 8px 18px;
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.16);
+}
+
+.nav-submenu.open {
+  display: flex;
+}
+
+.nav-subitem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #E8DAD3;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.nav-subitem:hover {
+  background-color: var(--warm-brown);
+  color: #ffffff;
+}
+
+.nav-subitem.active {
+  background-color: rgba(249, 115, 22, 0.22);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.nav-subitem .sub-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
 .sidebar-footer {
   padding: 14px 18px;
   border-top: 1px solid var(--navy-border);

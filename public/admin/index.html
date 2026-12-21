@@ -50,10 +50,33 @@
       </a>
 
       <div class="nav-section-title">CATALOG & ORDERS</div>
-      <a class="nav-item" data-module="categories">
+      <a class="nav-item nav-has-submenu" data-module="categories" id="categoriesNavToggle" onclick="handleCategoriesNavClick(event)">
         <span class="icon">🗂️</span>
         <span>Categories</span>
+        <span class="nav-arrow" id="categoriesNavArrow">▸</span>
       </a>
+      <div class="nav-submenu" id="categoriesSubmenu">
+        <a class="nav-subitem active" data-cat-mod="all" onclick="selectCategoryFromSidebar('all')">
+          <span>All Verticals</span>
+          <span class="sub-count" id="subcatCount-all">0</span>
+        </a>
+        <a class="nav-subitem" data-cat-mod="food" onclick="selectCategoryFromSidebar('food')">
+          <span>🍔 Food</span>
+          <span class="sub-count" id="subcatCount-food">0</span>
+        </a>
+        <a class="nav-subitem" data-cat-mod="ecommerce" onclick="selectCategoryFromSidebar('ecommerce')">
+          <span>🛍️ E-Commerce</span>
+          <span class="sub-count" id="subcatCount-ecommerce">0</span>
+        </a>
+        <a class="nav-subitem" data-cat-mod="services" onclick="selectCategoryFromSidebar('services')">
+          <span>🛠️ Service Based</span>
+          <span class="sub-count" id="subcatCount-services">0</span>
+        </a>
+        <a class="nav-subitem" data-cat-mod="grocery" onclick="selectCategoryFromSidebar('grocery')">
+          <span>🥦 Grocery</span>
+          <span class="sub-count" id="subcatCount-grocery">0</span>
+        </a>
+      </div>
       <a class="nav-item" data-module="products">
         <span class="icon">📦</span>
         <span>Products</span>
