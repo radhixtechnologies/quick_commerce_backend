@@ -2640,6 +2640,16 @@ async function renderSettings(container) {
       </div>
 
       <button class="btn-primary" style="margin-top:20px;" onclick="saveSettingsAction()">Save Platform & AI Settings</button>
+
+      <div style="margin-top:28px; padding:18px; border-radius:var(--radius-md); border:1px solid #fecaca; background:#fef2f2;">
+        <h4 style="margin:0 0 6px; font-size:15px; color:#b91c1c;">Danger Zone — Clear All Platform Data</h4>
+        <p style="margin:0 0 12px; font-size:12.5px; color:#7f1d1d;">
+          Permanently deletes all Vendors, Customers, Delivery Drivers, Categories, Subcategories, Products, Orders, Banners, Coupons, and Reviews. Admin / Super Admin logins are preserved.
+        </p>
+        <button class="btn-outline" style="color:#b91c1c; border-color:#f87171; background:white; font-weight:700;" onclick="handleResetAllData()">
+          🗑️ Clear All Data
+        </button>
+      </div>
     </div>
   `;
 }
@@ -2661,6 +2671,30 @@ async function saveSettingsAction() {
     });
     adminState.settings = { ...adminState.settings, ...updates };
     showToast('Platform settings saved to backend database!');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+async function handleResetAllData() {
+  const confirmation = prompt(
+    'WARNING: This will permanently delete ALL vendors, customers, drivers, categories, subcategories, products, orders, banners, coupons, and reviews.\n\nType CLEAR ALL DATA to confirm:'
+  );
+  if (confirmation !== 'CLEAR ALL DATA') {
+    if (confirmation !== null) showToast('Cancelled: confirmation text did not match.');
+    return;
+  }
+
+  try {
+    const res = await apiRequest('/admin/reset-all-data', {
+      method: 'POST',
+      body: JSON.stringify({ confirmText: 'CLEAR ALL DATA' })
+    });
+    allLoadedCategories = [];
+    allLoadedSubcategories = [];
+    allLoadedVendors = [];
+    showToast(res.message || 'All platform data cleared!');
+    loadModule('dashboard');
   } catch (err) {
     showToast(`Error: ${err.message}`);
   }

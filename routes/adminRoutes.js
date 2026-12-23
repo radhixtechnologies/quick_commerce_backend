@@ -80,4 +80,7 @@ router.put('/settings', adminController.updateSettings);
 // 4.18 Live Database Inspector
 router.get('/db-inspector', adminController.getDatabaseInspector);
 
+// 4.19 Danger Zone - Clear All Operational Data (preserves Admin logins)
+router.post('/reset-all-data', adminController.resetAllData);
+
 module.exports = router;

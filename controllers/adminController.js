@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const reportService = require('../services/reportService');
+const { clearMemoryStore, clearMysqlTables } = require('../utils/clearAllData');
 const notificationService = require('../services/notificationService');
 const orderService = require('../services/orderService');
 
@@ -1170,6 +1171,33 @@ async function getDatabaseInspector(req, res) {
   }
 }
 
+async function resetAllData(req, res) {
+  try {
+    const confirmText = String((req.body && req.body.confirmText) || '').trim();
+    if (confirmText !== 'CLEAR ALL DATA') {
+      return res.status(400).json({
+        success: false,
+        message: 'Confirmation required: send { "confirmText": "CLEAR ALL DATA" }'
+      });
+    }
+
+    let clearedTables = [];
+    if (db.isConnected()) {
+      clearedTables = await clearMysqlTables((sql) => db.query(sql));
+    }
+    clearMemoryStore(db.memoryStore);
+
+    res.json({
+      success: true,
+      message: 'All operational data cleared successfully. Admin accounts preserved.',
+      mysql_cleared: db.isConnected(),
+      cleared_tables: clearedTables
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 module.exports = {
   getDashboardKPIs,
   getAllCustomers,
@@ -1207,5 +1235,6 @@ module.exports = {
   updateCMSPage,
   getSettings,
   updateSettings,
-  getDatabaseInspector
+  getDatabaseInspector,
+  resetAllData
 };
