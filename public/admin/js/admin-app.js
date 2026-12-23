@@ -1525,12 +1525,20 @@ function renderCategoriesView(container) {
             ${filteredCats.map(c => {
               const subs = c.subcategories || [];
               const modMeta = MODULE_META[c.module_type] || {};
+              const ICON_BG_META = {
+                food: { bg: '#ffedd5', border: '#fed7aa' },
+                grocery: { bg: '#dcfce7', border: '#bbf7d0' },
+                ecommerce: { bg: '#ede9fe', border: '#ddd6fe' },
+                services: { bg: '#dbeafe', border: '#bfdbfe' }
+              };
+              const modKey = (c.module_type || '').toLowerCase();
+              const iconStyle = ICON_BG_META[modKey] || { bg: 'var(--bg-canvas)', border: 'var(--border-color)' };
               const catIcon = cleanCategoryIcon(c.icon_url, c.name, modMeta.icon || '📁');
               const catImg = (c.image_url || '').trim();
               const hasCatImg = catImg.startsWith('http') || catImg.startsWith('/') || catImg.startsWith('data:image');
               const catThumbHtml = hasCatImg
-                ? `<img src="${catImg}" alt="${c.name}" style="width:48px; height:48px; object-fit:cover; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-canvas); flex-shrink:0;" onerror="this.outerHTML='<span style=&quot;font-size:26px; line-height:1; background:var(--bg-canvas); padding:6px 10px; border-radius:10px; border:1px solid var(--border-color);&quot;>${catIcon}</span>'" />`
-                : `<span style="font-size:26px; line-height:1; background:var(--bg-canvas); padding:6px 10px; border-radius:10px; border:1px solid var(--border-color);">${catIcon}</span>`;
+                ? `<img src="${catImg}" alt="${c.name}" style="width:48px; height:48px; object-fit:cover; border-radius:10px; border:1px solid ${iconStyle.border}; background:${iconStyle.bg}; flex-shrink:0;" onerror="this.outerHTML='<span style=&quot;font-size:26px; line-height:1; background:${iconStyle.bg}; padding:6px 10px; border-radius:10px; border:1px solid ${iconStyle.border};&quot;>${catIcon}</span>'" />`
+                : `<span style="font-size:26px; line-height:1; background:${iconStyle.bg}; padding:6px 10px; border-radius:10px; border:1px solid ${iconStyle.border};">${catIcon}</span>`;
               return `
                 <div style="border:1px solid var(--border-color); border-radius:var(--radius-lg); background:var(--bg-white); box-shadow:var(--shadow-sm); padding:18px; display:flex; flex-direction:column; justify-content:space-between; transition:transform 0.2s, box-shadow 0.2s;">
                   <div>
