@@ -284,6 +284,9 @@ function loadModule(moduleName, keepDrawerOpen = false) {
   const titleElem = document.getElementById('pageTitle');
   const descElem = document.getElementById('pageDesc');
   const container = document.getElementById('moduleContainer');
+  if (container) {
+    container.innerHTML = '<div class="card-panel" style="padding:36px; text-align:center; color:var(--text-muted); font-size:13px;">Loading...</div>';
+  }
 
   switch (moduleName) {
     case 'dashboard':
@@ -2337,6 +2340,7 @@ async function renderBanners(container) {
   } catch (e) {
     banners = [];
   }
+  if (currentModule !== 'banners') return;
   window.__adminBannersList = banners;
 
   container.innerHTML = `
@@ -2535,6 +2539,7 @@ async function renderHeroVideos(container) {
   } catch (e) {
     videos = [];
   }
+  if (currentModule !== 'hero-videos') return;
   window.__adminHeroVideosList = videos;
 
   container.innerHTML = `
