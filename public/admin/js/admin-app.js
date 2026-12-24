@@ -2593,7 +2593,24 @@ async function renderHeroVideos(container) {
   `;
 }
 
+function resetHeroVideoUploadUI() {
+  const loader = document.getElementById('heroVideoUploadLoader');
+  const bar = document.getElementById('heroVideoUploadProgressBar');
+  const pct = document.getElementById('heroVideoUploadPercent');
+  const fileIn = document.getElementById('newHeroVideoFileInput');
+  const saveBtn = document.getElementById('saveHeroVideoBtn');
+  if (loader) loader.style.display = 'none';
+  if (bar) bar.style.width = '0%';
+  if (pct) pct.textContent = '0%';
+  if (fileIn) fileIn.value = '';
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.style.opacity = '1';
+  }
+}
+
 function openNewHeroVideoModal() {
+  resetHeroVideoUploadUI();
   document.getElementById('editHeroVideoId').value = '';
   document.getElementById('heroVideoModalTitle').textContent = 'Add Header Video';
   document.getElementById('saveHeroVideoBtn').textContent = 'Publish Video';
@@ -2607,6 +2624,7 @@ function openNewHeroVideoModal() {
 }
 
 function openEditHeroVideoModal(id) {
+  resetHeroVideoUploadUI();
   const v = (window.__adminHeroVideosList || []).find((item) => item.id == id);
   if (!v) return;
   document.getElementById('editHeroVideoId').value = v.id;
@@ -2621,35 +2639,81 @@ function openEditHeroVideoModal(id) {
   openModal('addHeroVideoModal');
 }
 
-async function handleHeroVideoFileSelect(input) {
+function handleHeroVideoFileSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
+  const loader = document.getElementById('heroVideoUploadLoader');
+  const bar = document.getElementById('heroVideoUploadProgressBar');
+  const pct = document.getElementById('heroVideoUploadPercent');
+  const label = document.getElementById('heroVideoUploadLabel');
   const statusEl = document.getElementById('heroVideoUploadStatus');
-  if (statusEl) statusEl.textContent = `Uploading ${file.name}... please wait`;
+  const saveBtn = document.getElementById('saveHeroVideoBtn');
 
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-    const token = localStorage.getItem('adminToken') || '';
-    const res = await fetch(`${API_BASE}/upload`, {
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Video upload failed');
-    }
-    document.getElementById('newHeroVideoUrl').value = data.url;
-    if (!document.getElementById('newHeroVideoTitle').value.trim()) {
-      document.getElementById('newHeroVideoTitle').value = file.name.replace(/\.[^.]+$/, '');
-    }
-    if (statusEl) statusEl.textContent = `✅ Uploaded: ${data.url}`;
-    showToast('Video uploaded successfully!');
-  } catch (err) {
-    if (statusEl) statusEl.textContent = `❌ Upload error: ${err.message}`;
-    showToast(`Upload error: ${err.message}`);
+  if (loader) loader.style.display = 'block';
+  if (bar) bar.style.width = '0%';
+  if (pct) pct.textContent = '0%';
+  if (label) label.textContent = `Uploading ${file.name}...`;
+  if (statusEl) statusEl.textContent = 'Please wait while your video is uploading...';
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.style.opacity = '0.6';
   }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  const token = localStorage.getItem('adminToken') || '';
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `${API_BASE}/upload`, true);
+  if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) {
+      const percent = Math.round((e.loaded / e.total) * 100);
+      if (bar) bar.style.width = `${percent}%`;
+      if (pct) pct.textContent = `${percent}%`;
+      if (label && percent === 100) label.textContent = 'Processing video on server...';
+    }
+  };
+
+  xhr.onload = () => {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = '1';
+    }
+    try {
+      const data = JSON.parse(xhr.responseText || '{}');
+      if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+        if (bar) bar.style.width = '100%';
+        if (pct) pct.textContent = '100%';
+        if (loader) loader.style.display = 'none';
+        document.getElementById('newHeroVideoUrl').value = data.url;
+        if (!document.getElementById('newHeroVideoTitle').value.trim()) {
+          document.getElementById('newHeroVideoTitle').value = file.name.replace(/\.[^.]+$/, '');
+        }
+        if (statusEl) statusEl.textContent = `✅ Uploaded: ${data.url}`;
+        showToast('Video uploaded successfully!');
+      } else {
+        throw new Error(data.message || 'Video upload failed');
+      }
+    } catch (err) {
+      if (loader) loader.style.display = 'none';
+      if (statusEl) statusEl.textContent = `❌ Upload error: ${err.message}`;
+      showToast(`Upload error: ${err.message}`);
+    }
+  };
+
+  xhr.onerror = () => {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = '1';
+    }
+    if (loader) loader.style.display = 'none';
+    if (statusEl) statusEl.textContent = '❌ Network error while uploading video';
+    showToast('Network error while uploading video');
+  };
+
+  xhr.send(formData);
 }
 
 async function saveHeroVideoAction() {
