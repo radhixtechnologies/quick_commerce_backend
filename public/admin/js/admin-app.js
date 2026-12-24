@@ -2265,8 +2265,17 @@ function handleBannerPlacementChange() {
   const placement = document.getElementById('newBannerPlacement').value;
   const routeInput = document.getElementById('newBannerRoute');
   if (!routeInput) return;
-  if (placement === 'home_top' || placement === 'after_99_products' || placement === 'home_bottom') {
-    if (!routeInput.value.trim()) routeInput.value = '/home';
+  const defaultRoutes = {
+    home_top: '/home',
+    after_99_products: '/home',
+    home_bottom: '/home',
+    category_top: '/categories',
+    cart_page: '/cart'
+  };
+  if (defaultRoutes[placement]) {
+    routeInput.value = defaultRoutes[placement];
+  } else if (placement === 'custom' && ['/home', '/categories', '/cart'].includes(routeInput.value.trim())) {
+    routeInput.value = '';
   }
 }
 
