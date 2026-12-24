@@ -2982,7 +2982,6 @@ function handleCategoryImageUpload(input) {
 async function saveCategoryAction() {
   const name = document.getElementById('newCategoryName')?.value.trim();
   const module_type = document.getElementById('newCategoryModule')?.value;
-  const icon_url = document.getElementById('newCategoryIcon')?.value.trim() || '';
   const image_url = document.getElementById('newCategoryImageUrl')?.value.trim() || '';
   const description = document.getElementById('newCategoryDesc')?.value.trim() || '';
 
@@ -2991,7 +2990,7 @@ async function saveCategoryAction() {
   try {
     await apiRequest('/admin/categories', {
       method: 'POST',
-      body: JSON.stringify({ name, module_type, icon_url, image_url, description })
+      body: JSON.stringify({ name, module_type, icon_url: '', image_url, description })
     });
     showToast('Category created successfully!');
     const prev = document.getElementById('newCategoryImagePreview');
