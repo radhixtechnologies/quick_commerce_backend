@@ -84,4 +84,7 @@ router.get('/db-inspector', adminController.getDatabaseInspector);
 // 4.19 Danger Zone - Clear All Operational Data (preserves Admin logins)
 router.post('/reset-all-data', adminController.resetAllData);
 
+// 4.20 Bulk / Multi-Select Delete across modules
+router.post('/bulk-delete', adminController.bulkDeleteRecords);
+
 module.exports = router;

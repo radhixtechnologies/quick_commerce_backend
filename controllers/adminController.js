@@ -1297,6 +1297,83 @@ async function resetAllData(req, res) {
   }
 }
 
+const BULK_ENTITY_MAP = {
+  products: { table: 'products', memoryKey: 'products' },
+  categories: { table: 'categories', memoryKey: 'categories' },
+  subcategories: { table: 'subcategories', memoryKey: 'subcategories' },
+  customers: { table: 'users', memoryKey: 'users', extraWhere: "role = 'customer'" },
+  vendors: { table: 'vendors', memoryKey: 'vendors' },
+  delivery_boys: { table: 'delivery_boys', memoryKey: 'delivery_boys' },
+  orders: { table: 'orders', memoryKey: 'orders' },
+  coupons: { table: 'coupons', memoryKey: 'coupons' },
+  banners: { table: 'banners', memoryKey: 'banners' },
+  reviews: { table: 'reviews', memoryKey: 'reviews' }
+};
+
+async function bulkDeleteRecords(req, res) {
+  try {
+    const { entity, ids } = req.body || {};
+    const cfg = BULK_ENTITY_MAP[String(entity || '').trim()];
+    if (!cfg) {
+      return res.status(400).json({ success: false, message: 'Invalid entity for bulk delete' });
+    }
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one item to delete' });
+    }
+
+    const cleanIds = ids
+      .map((id) => (Number.isFinite(Number(id)) ? Number(id) : String(id).trim()))
+      .filter((id) => id !== '' && id !== null && id !== undefined);
+
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'No valid IDs provided' });
+    }
+
+    let deletedCount = 0;
+
+    if (db.isConnected()) {
+      const placeholders = cleanIds.map(() => '?').join(', ');
+      try {
+        await db.query('SET FOREIGN_KEY_CHECKS = 0');
+        if (entity === 'orders') {
+          await db.query(`DELETE FROM order_items WHERE order_id IN (${placeholders})`, cleanIds).catch(() => {});
+        } else if (entity === 'categories') {
+          await db.query(`DELETE FROM subcategories WHERE category_id IN (${placeholders})`, cleanIds).catch(() => {});
+        }
+        const whereClause = cfg.extraWhere
+          ? `id IN (${placeholders}) AND ${cfg.extraWhere}`
+          : `id IN (${placeholders})`;
+        const result = await db.query(`DELETE FROM ${cfg.table} WHERE ${whereClause}`, cleanIds);
+        deletedCount = result.affectedRows || cleanIds.length;
+      } finally {
+        await db.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+      }
+    } else {
+      const list = db.memoryStore[cfg.memoryKey] || [];
+      const idSet = new Set(cleanIds.map((x) => String(x)));
+      const before = list.length;
+      db.memoryStore[cfg.memoryKey] = list.filter((item) => {
+        if (entity === 'customers' && item.role !== 'customer') return true;
+        return !idSet.has(String(item.id));
+      });
+      deletedCount = before - db.memoryStore[cfg.memoryKey].length;
+    }
+
+    if (entity === 'banners') {
+      const io = req.app.get('io');
+      if (io) io.emit('banner_updated', { deleted_ids: cleanIds });
+    }
+
+    res.json({
+      success: true,
+      message: `${deletedCount} ${entity.replace('_', ' ')} deleted successfully`,
+      deletedCount
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 module.exports = {
   getDashboardKPIs,
   getAllCustomers,
@@ -1336,5 +1413,6 @@ module.exports = {
   getSettings,
   updateSettings,
   getDatabaseInspector,
-  resetAllData
+  resetAllData,
+  bulkDeleteRecords
 };

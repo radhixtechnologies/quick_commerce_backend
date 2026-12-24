@@ -400,6 +400,100 @@ function loadModule(moduleName, keepDrawerOpen = false) {
 }
 
 // -----------------------------------------------------------------------------
+// SHARED BULK / MULTI-SELECT & SINGLE DELETE HELPERS
+// -----------------------------------------------------------------------------
+function renderBulkToolbar(entity, moduleName) {
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; margin-bottom:14px; background:#F8FAFC; border:1px solid var(--border-color); border-radius:var(--radius-md);">
+      <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; font-weight:700; color:var(--text-dark); margin:0;">
+        <input type="checkbox" id="bulkSelectAll_${entity}" onchange="toggleBulkSelectAll('${entity}', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" />
+        <span>Select All</span>
+        <span id="bulkCount_${entity}" style="font-size:12px; font-weight:600; color:var(--text-muted); margin-left:4px;">(0 selected)</span>
+      </label>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button type="button" class="btn-outline" style="padding:5px 10px; font-size:12px;" onclick="toggleBulkSelectAll('${entity}', false)">Clear Selection</button>
+        <button type="button" id="bulkDeleteBtn_${entity}" class="btn-outline" disabled style="padding:5px 12px; font-size:12px; font-weight:700; color:#DC2626; border-color:#FCA5A5; opacity:0.5; cursor:not-allowed;" onclick="deleteSelectedBulk('${entity}', '${moduleName}')">
+          🗑️ Delete Selected
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function bulkRowCheckbox(entity, id) {
+  return `<input type="checkbox" class="bulk-item-cb" data-bulk-entity="${entity}" value="${id}" onchange="updateBulkSelectionState('${entity}')" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" />`;
+}
+
+function toggleBulkSelectAll(entity, checked) {
+  const boxes = document.querySelectorAll(`.bulk-item-cb[data-bulk-entity="${entity}"]`);
+  boxes.forEach((cb) => {
+    cb.checked = !!checked;
+  });
+  updateBulkSelectionState(entity);
+}
+
+function updateBulkSelectionState(entity) {
+  const boxes = Array.from(document.querySelectorAll(`.bulk-item-cb[data-bulk-entity="${entity}"]`));
+  const checkedCount = boxes.filter((cb) => cb.checked).length;
+
+  const countEl = document.getElementById(`bulkCount_${entity}`);
+  if (countEl) countEl.textContent = `(${checkedCount} selected)`;
+
+  const delBtn = document.getElementById(`bulkDeleteBtn_${entity}`);
+  if (delBtn) {
+    delBtn.disabled = checkedCount === 0;
+    delBtn.style.opacity = checkedCount === 0 ? '0.5' : '1';
+    delBtn.style.cursor = checkedCount === 0 ? 'not-allowed' : 'pointer';
+    delBtn.style.background = checkedCount > 0 ? '#FEF2F2' : 'transparent';
+    delBtn.textContent = checkedCount > 0 ? `🗑️ Delete Selected (${checkedCount})` : '🗑️ Delete Selected';
+  }
+
+  const master = document.getElementById(`bulkSelectAll_${entity}`);
+  if (master) {
+    master.checked = boxes.length > 0 && checkedCount === boxes.length;
+    master.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+  }
+
+  const headMaster = document.getElementById(`bulkSelectAllHead_${entity}`);
+  if (headMaster) {
+    headMaster.checked = boxes.length > 0 && checkedCount === boxes.length;
+    headMaster.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+  }
+}
+
+async function deleteSelectedBulk(entity, moduleName) {
+  const ids = Array.from(document.querySelectorAll(`.bulk-item-cb[data-bulk-entity="${entity}"]:checked`))
+    .map((cb) => cb.value);
+  if (ids.length === 0) return showToast('Select at least one item to delete');
+  if (!confirm(`Permanently delete ${ids.length} selected item(s)? This cannot be undone.`)) return;
+
+  try {
+    const res = await apiRequest('/admin/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ entity, ids })
+    });
+    showToast(res.message || `${ids.length} item(s) deleted`);
+    loadModule(moduleName);
+  } catch (err) {
+    showToast(`Delete failed: ${err.message}`);
+  }
+}
+
+async function deleteSingleBulk(entity, id, moduleName, label = 'this item') {
+  if (!confirm(`Permanently delete ${label}?`)) return;
+  try {
+    const res = await apiRequest('/admin/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ entity, ids: [id] })
+    });
+    showToast(res.message || 'Deleted successfully');
+    loadModule(moduleName);
+  } catch (err) {
+    showToast(`Delete failed: ${err.message}`);
+  }
+}
+
+// -----------------------------------------------------------------------------
 // 4.1 DASHBOARD RENDERER (12 KPI Cards, Charts, Split Table)
 // -----------------------------------------------------------------------------
 async function updateAdminOrdersBadge(count) {
@@ -727,10 +821,12 @@ async function renderCustomers(container) {
         <h3>Registered Customers (${customers.length})</h3>
         <button class="btn-primary" onclick="showToast('Customer accounts register via App / Auth API')">+ Add Customer</button>
       </div>
+      ${renderBulkToolbar('customers', 'customers')}
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_customers" onchange="toggleBulkSelectAll('customers', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>ID</th>
               <th>Customer Name</th>
               <th>Email</th>
@@ -740,20 +836,26 @@ async function renderCustomers(container) {
             </tr>
           </thead>
           <tbody>
-            ${customers.map(c => `
+            ${customers.length ? customers.map(c => `
               <tr>
+                <td>${bulkRowCheckbox('customers', c.id)}</td>
                 <td>#CST-${c.id}</td>
                 <td><b>${c.name}</b></td>
                 <td>${c.email}</td>
                 <td>${c.phone}</td>
                 <td><span class="status-badge badge-${c.status || 'active'}">${(c.status || 'active').toUpperCase()}</span></td>
                 <td>
-                  <button class="btn-outline" onclick="toggleCustomerBlock(${c.id}, '${c.status || 'active'}')">
-                    ${c.status === 'blocked' ? 'Unblock' : 'Block'}
-                  </button>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="toggleCustomerBlock(${c.id}, '${c.status || 'active'}')">
+                      ${c.status === 'blocked' ? 'Unblock' : 'Block'}
+                    </button>
+                    <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('customers', ${c.id}, 'customers', 'customer ${String(c.name || '').replace(/'/g, "\\'")}')">
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
-            `).join('')}
+            `).join('') : `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No customers found</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -830,10 +932,13 @@ function renderVendorsView(container) {
         </button>
       </div>
 
+      ${renderBulkToolbar('vendors', 'vendors')}
+
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_vendors" onchange="toggleBulkSelectAll('vendors', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>Vendor & Business</th>
               <th>Category</th>
               <th>OTP Status</th>
@@ -847,7 +952,7 @@ function renderVendorsView(container) {
           </thead>
           <tbody>
             ${filtered.length === 0 ? `
-              <tr><td colspan="9" style="text-align:center; padding:28px; color:var(--text-muted);">No vendors found in this category filter.</td></tr>
+              <tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">No vendors found in this category filter.</td></tr>
             ` : filtered.map(v => {
               const cat = v.vendor_category || v.business_type || 'grocery';
               const isService = cat === 'service_based' || cat === 'services';
@@ -856,6 +961,7 @@ function renderVendorsView(container) {
 
               return `
                 <tr>
+                  <td>${bulkRowCheckbox('vendors', v.id)}</td>
                   <td>
                     <div style="display:flex; align-items:center; gap:10px;">
                       ${v.logo_url ? `
@@ -906,6 +1012,7 @@ function renderVendorsView(container) {
                       ` : `
                         <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626;" onclick="rejectVendor(${v.id})">Revoke</button>
                       `}
+                      <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('vendors', ${v.id}, 'vendors', 'vendor ${String(v.business_name || '').replace(/'/g, "\\'")}')">Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -1360,10 +1467,12 @@ async function renderDeliveryBoys(container) {
         <h3>Delivery & Ride Fleet (${riders.length})</h3>
         <button class="btn-primary" onclick="loadModule('delivery-boys')">Refresh Fleet</button>
       </div>
+      ${renderBulkToolbar('delivery_boys', 'delivery-boys')}
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_delivery_boys" onchange="toggleBulkSelectAll('delivery_boys', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>Rider</th>
               <th>Vehicle</th>
               <th>Phone</th>
@@ -1376,11 +1485,12 @@ async function renderDeliveryBoys(container) {
             </tr>
           </thead>
           <tbody>
-            ${riders.map(r => {
+            ${riders.length ? riders.map(r => {
               const docsObj = r.documents || {};
               const docCount = Object.values(docsObj).filter(d => d && (d.front_image_url || d.front_image_path || d.doc_number)).length;
               return `
               <tr>
+                <td>${bulkRowCheckbox('delivery_boys', r.id)}</td>
                 <td>
                   <div style="display:flex; align-items:center; gap:8px;">
                     ${r.selfie_url ? `<img src="${r.selfie_url}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;" />` : ''}
@@ -1406,9 +1516,10 @@ async function renderDeliveryBoys(container) {
                   ${(r.approval_status || 'pending') !== 'approved' ? `
                     <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="approveDeliveryBoy(${r.id})">Approve</button>
                   ` : ''}
+                  <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('delivery_boys', ${r.id}, 'delivery-boys', 'rider ${String(r.full_name || r.name || 'partner').replace(/'/g, "\\'")}')">Delete</button>
                 </td>
               </tr>`;
-            }).join('')}
+            }).join('') : `<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);">No riders found</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1514,6 +1625,7 @@ function renderCategoriesView(container) {
 
       <!-- CONTENT: CARDS VIEW -->
       ${categoryViewMode === 'cards' ? `
+        ${renderBulkToolbar('categories', 'categories')}
         ${filteredCats.length === 0 ? `
           <div style="text-align:center; padding:48px 20px; color:var(--text-muted);">
             <div style="font-size:40px; margin-bottom:12px;">📂</div>
@@ -1545,6 +1657,7 @@ function renderCategoriesView(container) {
                     <!-- TOP CARD HEADER -->
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
                       <div style="display:flex; align-items:center; gap:10px;">
+                        ${bulkRowCheckbox('categories', c.id)}
                         ${catThumbHtml}
                         <div>
                           <h4 style="margin:0; font-size:15.5px; font-weight:700; color:var(--navy-dark);">${c.name}</h4>
@@ -1605,10 +1718,12 @@ function renderCategoriesView(container) {
         `}
       ` : `
         <!-- MASTER SUBCATEGORIES TABLE VIEW -->
+        ${renderBulkToolbar('subcategories', 'categories')}
         <div class="custom-table-wrapper">
           <table class="custom-table">
             <thead>
               <tr>
+                <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_subcategories" onchange="toggleBulkSelectAll('subcategories', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
                 <th>ID</th>
                 <th>Subcategory Name</th>
                 <th>Parent Category</th>
@@ -1619,9 +1734,10 @@ function renderCategoriesView(container) {
             </thead>
             <tbody>
               ${filteredSubs.length === 0 ? `
-                <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No subcategories found in this filter.</td></tr>
+                <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No subcategories found in this filter.</td></tr>
               ` : filteredSubs.map(s => `
                 <tr>
+                  <td>${bulkRowCheckbox('subcategories', s.id)}</td>
                   <td>#SUB-${s.id}</td>
                   <td>
                     <div style="display:flex; align-items:center; gap:8px;">
@@ -1756,10 +1872,12 @@ async function renderProducts(container) {
         </div>
         <button class="btn-primary" onclick="openModal('addProductModal')">+ Add Product</button>
       </div>
+      ${renderBulkToolbar('products', 'products')}
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_products" onchange="toggleBulkSelectAll('products', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>Image / AI Media</th>
               <th>Product Name</th>
               <th>Vendor</th>
@@ -1779,6 +1897,7 @@ async function renderProducts(container) {
 
               return `
                 <tr>
+                  <td>${bulkRowCheckbox('products', p.id)}</td>
                   <td>
                     <div style="display:flex; align-items:center; gap:8px;">
                       <img src="${displayImg}" onerror="this.onerror=null; this.src='https://placehold.co/100x100/F8FAFC/64748B?text=Product';" style="width:48px; height:48px; object-fit:cover; border-radius:8px; border:1px solid #E2E8F0;" />
@@ -1796,11 +1915,14 @@ async function renderProducts(container) {
                   <td>${p.food_type === 'veg' ? '🟢 Veg' : (p.food_type === 'non_veg' ? '🔴 Non-Veg' : '🛠️ Service')}</td>
                   <td><span class="status-badge badge-${p.approval_status || 'approved'}">${(p.approval_status || 'approved').toUpperCase()}</span></td>
                   <td>
-                    <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="showToast('Product details for ${p.name.replace(/'/g, "\\'")}')">View</button>
+                    <div style="display:flex; gap:6px;">
+                      <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="showToast('Product details for ${p.name.replace(/'/g, "\\'")}')">View</button>
+                      <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('products', ${p.id}, 'products', 'product ${p.name.replace(/'/g, "\\'")}')">Delete</button>
+                    </div>
                   </td>
                 </tr>
               `;
-            }).join('') : `<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);">No products found in catalog</td></tr>`}
+            }).join('') : `<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);">No products found in catalog</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1833,10 +1955,13 @@ async function renderOrders(container) {
         `).join('')}
       </div>
 
+      ${renderBulkToolbar('orders', 'orders')}
+
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_orders" onchange="toggleBulkSelectAll('orders', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>Order ID</th>
               <th>Customer</th>
               <th>Vendor</th>
@@ -1857,10 +1982,11 @@ async function renderOrders(container) {
 
 function renderOrdersTableRows(orders) {
   if (!orders || !orders.length) {
-    return `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted)">No orders matching this status</td></tr>`;
+    return `<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted)">No orders matching this status</td></tr>`;
   }
   return orders.map(o => `
     <tr>
+      <td>${bulkRowCheckbox('orders', o.id)}</td>
       <td><b>${o.order_code || ('#ORD' + o.id)}</b></td>
       <td>${o.customer_name || o.customer || 'Customer'}</td>
       <td>${o.vendor_name || o.vendor || 'Store'}</td>
@@ -1868,7 +1994,10 @@ function renderOrdersTableRows(orders) {
       <td>${o.payment_method || 'UPI'}</td>
       <td><span class="status-badge badge-${o.order_status || o.status}">${formatStatus(o.order_status || o.status)}</span></td>
       <td>
-        <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="openOrderStatusModal('${o.order_code || ('#ORD' + o.id)}', ${o.id})">Manage Status</button>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="openOrderStatusModal('${o.order_code || ('#ORD' + o.id)}', ${o.id})">Manage Status</button>
+          <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('orders', ${o.id}, 'orders', 'order ${o.order_code || ('#ORD' + o.id)}')">Delete</button>
+        </div>
       </td>
     </tr>
   `).join('');
@@ -1885,6 +2014,7 @@ function filterOrdersByTab(btn, status) {
     const filtered = allLoadedOrders.filter(o => (o.order_status || o.status) === status);
     tbody.innerHTML = renderOrdersTableRows(filtered);
   }
+  updateBulkSelectionState('orders');
 }
 
 // -----------------------------------------------------------------------------
@@ -2141,10 +2271,12 @@ async function renderCoupons(container) {
         <h3>Promotional Coupons & Vouchers (${coupons.length})</h3>
         <button class="btn-primary" onclick="openModal('addCouponModal')">+ Create Coupon</button>
       </div>
+      ${renderBulkToolbar('coupons', 'coupons')}
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_coupons" onchange="toggleBulkSelectAll('coupons', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>Code</th>
               <th>Offer Title</th>
               <th>Discount</th>
@@ -2152,11 +2284,13 @@ async function renderCoupons(container) {
               <th>Total Redeemed</th>
               <th>Expiry</th>
               <th>Status</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            ${coupons.map(c => `
+            ${coupons.length ? coupons.map(c => `
               <tr>
+                <td>${bulkRowCheckbox('coupons', c.id)}</td>
                 <td><b style="color:var(--primary-green); letter-spacing:1px">${c.code}</b></td>
                 <td>${c.title}</td>
                 <td>${c.discount_type === 'percentage' ? `${c.discount_value}%` : `₹${c.discount_value} Flat`}</td>
@@ -2164,8 +2298,11 @@ async function renderCoupons(container) {
                 <td>${c.used_count || c.used || 0}</td>
                 <td>${c.valid_until ? String(c.valid_until).split('T')[0] : '31 Dec 2027'}</td>
                 <td><span class="status-badge badge-active">ACTIVE</span></td>
+                <td>
+                  <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('coupons', ${c.id}, 'coupons', 'coupon ${c.code}')">Delete</button>
+                </td>
               </tr>
-            `).join('')}
+            `).join('') : `<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);">No coupons found</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -2208,6 +2345,7 @@ async function renderBanners(container) {
         </div>
         <button class="btn-primary" onclick="openNewBannerModal()">+ Add App Banner</button>
       </div>
+      ${banners.length > 0 ? renderBulkToolbar('banners', 'banners') : ''}
       ${banners.length === 0 ? `
         <div style="text-align:center; padding:40px 20px; color:var(--text-muted); border:1px dashed var(--border-color); border-radius:12px;">
           <div style="font-size:36px; margin-bottom:8px;">🖼️</div>
@@ -2238,6 +2376,7 @@ async function renderBanners(container) {
               </div>
               <div style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
                 <div style="display:flex; align-items:center; gap:6px;">
+                  ${bulkRowCheckbox('banners', b.id)}
                   <span class="status-badge ${b.is_active ? 'badge-active' : 'badge-cancelled'}">${b.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
                   <span style="font-size:11px; color:var(--text-muted);">#${b.sort_order ?? 0}</span>
                 </div>
@@ -2544,10 +2683,12 @@ async function renderReviews(container) {
       <div class="panel-header">
         <h3>Customer Reviews & Ratings (${reviews.length})</h3>
       </div>
+      ${renderBulkToolbar('reviews', 'reviews')}
       <div class="custom-table-wrapper">
         <table class="custom-table">
           <thead>
             <tr>
+              <th style="width:36px;"><input type="checkbox" id="bulkSelectAllHead_reviews" onchange="toggleBulkSelectAll('reviews', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#DC2626;" /></th>
               <th>Customer</th>
               <th>Vendor / Product</th>
               <th>Rating</th>
@@ -2557,20 +2698,26 @@ async function renderReviews(container) {
             </tr>
           </thead>
           <tbody>
-            ${reviews.map(r => `
+            ${reviews.length ? reviews.map(r => `
               <tr>
+                <td>${bulkRowCheckbox('reviews', r.id)}</td>
                 <td><b>${r.user_name || r.customer || 'Customer'}</b></td>
                 <td>${(r.vendor_name || 'Store') + (r.product_name ? ' - ' + r.product_name : '')}</td>
                 <td style="color:#F59E0B; font-weight:700">⭐ ${r.rating}</td>
                 <td>"${r.comment}"</td>
                 <td><span class="status-badge badge-${r.status || 'approved'}">${(r.status || 'approved').toUpperCase()}</span></td>
                 <td>
-                  <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="toggleReviewStatus(${r.id}, '${r.status || 'approved'}')">
-                    ${r.status === 'hidden' ? 'Approve' : 'Hide'}
-                  </button>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="toggleReviewStatus(${r.id}, '${r.status || 'approved'}')">
+                      ${r.status === 'hidden' ? 'Approve' : 'Hide'}
+                    </button>
+                    <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('reviews', ${r.id}, 'reviews', 'this review')">
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
-            `).join('')}
+            `).join('') : `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No reviews found</td></tr>`}
           </tbody>
         </table>
       </div>
