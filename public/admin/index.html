@@ -496,20 +496,13 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Where to Show in App (Placement) *</label>
+          <label>Where to Show on Home Screen *</label>
           <select class="form-control" id="newBannerPlacement" onchange="handleBannerPlacementChange()">
             <option value="home_top">🏠 Home Screen - Top Banner</option>
             <option value="after_99_products">🔥 Home Screen - After ₹99 Products</option>
             <option value="home_bottom">⬇️ Home Screen - Page End / Bottom</option>
-            <option value="category_top">📂 Category Screen - Top</option>
-            <option value="cart_page">🛒 Cart / Checkout Screen</option>
-            <option value="custom">🔗 Custom Route / Section (Enter Below)</option>
           </select>
-        </div>
-        <div class="form-group">
-          <label>Target Route / Custom Slot <span style="font-weight:400; color:var(--text-muted); font-size:11px;">(Optional unless Custom)</span></label>
-          <input type="text" class="form-control" id="newBannerRoute" placeholder="e.g. /home, /99-store, /grocery, after_99_products" />
-          <small style="display:block; margin-top:4px; color:var(--text-muted); font-size:11px;">Pass the app route or section key where this banner should appear (e.g. <code>/home</code>, <code>/99-store</code>, <code>all</code>).</small>
+          <input type="hidden" id="newBannerRoute" value="/home" />
         </div>
         <div class="form-group">
           <label>Banner Headline Title *</label>
@@ -537,7 +530,7 @@
   </div>
 
   <!-- MAIN APP SCRIPT WITH CACHE-BUSTER -->
-  <script src="/admin/js/admin-app.js?v=3.1"></script>
+  <script src="/admin/js/admin-app.js?v=3.2"></script>
 
 </body>
 </html>

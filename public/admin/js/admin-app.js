@@ -2316,14 +2316,11 @@ async function renderCoupons(container) {
 const BANNER_PLACEMENT_LABELS = {
   home_top: '🏠 Home Top',
   after_99_products: '🔥 After ₹99 Products',
-  home_bottom: '⬇️ Home Page End',
-  category_top: '📂 Category Top',
-  cart_page: '🛒 Cart Page',
-  custom: '🔗 Custom Route'
+  home_bottom: '⬇️ Home Page End'
 };
 
 function getPlacementLabel(placement) {
-  return BANNER_PLACEMENT_LABELS[placement] || `🔗 ${placement || 'home_top'}`;
+  return BANNER_PLACEMENT_LABELS[placement] || '🏠 Home Top';
 }
 
 async function renderBanners(container) {
@@ -2340,8 +2337,8 @@ async function renderBanners(container) {
     <div class="card-panel">
       <div class="panel-header">
         <div>
-          <h3>App Banners & Placements (${banners.length})</h3>
-          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">Control where each banner appears in the app (Home Top, After ₹99 Products, Page End, or any custom route).</p>
+          <h3>Home Screen Banners (${banners.length})</h3>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">Control where each banner appears on the Home Screen (Top, After ₹99 Products, or Page End).</p>
         </div>
         <button class="btn-primary" onclick="openNewBannerModal()">+ Add App Banner</button>
       </div>
@@ -2401,26 +2398,13 @@ async function renderBanners(container) {
 }
 
 function handleBannerPlacementChange() {
-  const placement = document.getElementById('newBannerPlacement').value;
   const routeInput = document.getElementById('newBannerRoute');
-  if (!routeInput) return;
-  const defaultRoutes = {
-    home_top: '/home',
-    after_99_products: '/home',
-    home_bottom: '/home',
-    category_top: '/categories',
-    cart_page: '/cart'
-  };
-  if (defaultRoutes[placement]) {
-    routeInput.value = defaultRoutes[placement];
-  } else if (placement === 'custom' && ['/home', '/categories', '/cart'].includes(routeInput.value.trim())) {
-    routeInput.value = '';
-  }
+  if (routeInput) routeInput.value = '/home';
 }
 
 function openNewBannerModal() {
   document.getElementById('editBannerId').value = '';
-  document.getElementById('bannerModalTitle').textContent = 'Add App Banner';
+  document.getElementById('bannerModalTitle').textContent = 'Add Home Banner';
   document.getElementById('saveBannerBtn').textContent = 'Publish Banner';
   document.getElementById('newBannerModule').value = 'all';
   document.getElementById('newBannerPlacement').value = 'home_top';
@@ -2436,14 +2420,14 @@ function openEditBannerModal(id) {
   const b = (window.__adminBannersList || []).find((item) => item.id == id);
   if (!b) return;
   document.getElementById('editBannerId').value = b.id;
-  document.getElementById('bannerModalTitle').textContent = 'Edit App Banner';
+  document.getElementById('bannerModalTitle').textContent = 'Edit Home Banner';
   document.getElementById('saveBannerBtn').textContent = 'Update Banner';
   document.getElementById('newBannerModule').value = b.module_type || 'all';
   const placementSelect = document.getElementById('newBannerPlacement');
   const pVal = b.placement || 'home_top';
   const hasOption = Array.from(placementSelect.options).some((o) => o.value === pVal);
-  placementSelect.value = hasOption ? pVal : 'custom';
-  document.getElementById('newBannerRoute').value = b.target_route || (hasOption ? '' : pVal);
+  placementSelect.value = hasOption ? pVal : 'home_top';
+  document.getElementById('newBannerRoute').value = '/home';
   document.getElementById('newBannerTitle').value = b.title || '';
   document.getElementById('newBannerSubtitle').value = b.subtitle || '';
   document.getElementById('newBannerSortOrder').value = b.sort_order ?? 0;
