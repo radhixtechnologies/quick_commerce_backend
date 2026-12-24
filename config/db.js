@@ -158,6 +158,7 @@ const memoryStore = {
       sort_order: 2
     }
   ],
+  hero_videos: [],
   notifications: [],
   settings: {
     app_name: 'Quick Commerce Multi-Vendor',
@@ -242,6 +243,16 @@ async function ensureLongTextImageColumns() {
     "ALTER TABLE banners ADD COLUMN module_type VARCHAR(40) DEFAULT 'all'",
     "ALTER TABLE banners ADD COLUMN placement VARCHAR(80) NOT NULL DEFAULT 'home_top'",
     'ALTER TABLE banners ADD COLUMN target_route VARCHAR(150) DEFAULT NULL',
+    `CREATE TABLE IF NOT EXISTS hero_videos (
+      id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(150) NOT NULL,
+      module_type VARCHAR(40) NOT NULL DEFAULT 'all',
+      video_url LONGTEXT NOT NULL,
+      sort_order INT NOT NULL DEFAULT 0,
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NULL DEFAULT NULL
+    ) ENGINE=InnoDB`,
     "ALTER TABLE delivery_boys MODIFY COLUMN vehicle_type VARCHAR(40) NOT NULL DEFAULT 'bike'",
     'ALTER TABLE delivery_boys MODIFY COLUMN license_doc_url LONGTEXT DEFAULT NULL, MODIFY COLUMN aadhaar_doc_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE delivery_boys ADD COLUMN selfie_url LONGTEXT DEFAULT NULL',

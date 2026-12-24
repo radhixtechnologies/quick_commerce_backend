@@ -262,10 +262,43 @@ async function getVendorsList(req, res) {
   }
 }
 
+async function getHeroVideos(req, res) {
+  try {
+    const { category, module_type } = req.query;
+    let mod = (module_type || category || 'all').toLowerCase().trim();
+    if (mod === 'daily_needs') mod = 'grocery';
+
+    let videos = [];
+    if (db.isConnected()) {
+      let sql = 'SELECT * FROM hero_videos WHERE is_active = 1';
+      const params = [];
+      if (mod && mod !== 'all') {
+        sql += " AND (module_type = 'all' OR module_type = ? OR module_type IS NULL)";
+        params.push(mod);
+      }
+      sql += ' ORDER BY sort_order ASC, id ASC';
+      videos = await db.query(sql, params);
+    } else {
+      videos = (db.memoryStore.hero_videos || [])
+        .filter((v) => {
+          if (v.is_active === 0 || v.is_active === false) return false;
+          if (mod && mod !== 'all' && v.module_type && v.module_type !== 'all' && v.module_type !== mod) return false;
+          return true;
+        })
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || (a.id - b.id));
+    }
+
+    res.json({ success: true, count: videos.length, videos });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 module.exports = {
   getCategories,
   getSubcategories,
   getProducts,
   getBanners,
+  getHeroVideos,
   getVendorsList
 };

@@ -1307,6 +1307,7 @@ const BULK_ENTITY_MAP = {
   orders: { table: 'orders', memoryKey: 'orders' },
   coupons: { table: 'coupons', memoryKey: 'coupons' },
   banners: { table: 'banners', memoryKey: 'banners' },
+  hero_videos: { table: 'hero_videos', memoryKey: 'hero_videos' },
   reviews: { table: 'reviews', memoryKey: 'reviews' }
 };
 
@@ -1364,11 +1365,134 @@ async function bulkDeleteRecords(req, res) {
       if (io) io.emit('banner_updated', { deleted_ids: cleanIds });
     }
 
-    res.json({
+  res.json({
       success: true,
       message: `${deletedCount} ${entity.replace('_', ' ')} deleted successfully`,
       deletedCount
     });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// 4.21 HEADER HERO VIDEOS
+async function getAllHeroVideos(req, res) {
+  try {
+    let videos = [];
+    if (db.isConnected()) {
+      videos = await db.query('SELECT * FROM hero_videos ORDER BY sort_order ASC, id ASC');
+    } else {
+      videos = [...(db.memoryStore.hero_videos || [])].sort(
+        (a, b) => (a.sort_order || 0) - (b.sort_order || 0) || (a.id - b.id)
+      );
+    }
+    res.json({ success: true, count: videos.length, videos });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function createHeroVideo(req, res) {
+  try {
+    const {
+      title,
+      module_type = 'all',
+      video_url = '',
+      sort_order = 0,
+      is_active = 1
+    } = req.body || {};
+
+    if (!title || !video_url) {
+      return res.status(400).json({ success: false, message: 'Video title and video URL/file are required' });
+    }
+
+    const normModule = module_type === 'daily_needs' ? 'grocery' : module_type;
+    const normSort = Number.isFinite(Number(sort_order)) ? Number(sort_order) : 0;
+    const normActive = is_active ? 1 : 0;
+
+    if (db.isConnected()) {
+      const result = await db.query(
+        'INSERT INTO hero_videos (title, module_type, video_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?)',
+        [title, normModule, video_url, normSort, normActive]
+      );
+      const created = { id: result.insertId, title, module_type: normModule, video_url, sort_order: normSort, is_active: normActive };
+      return res.status(201).json({ success: true, message: 'Header video added!', video: created });
+    }
+
+    if (!db.memoryStore.hero_videos) db.memoryStore.hero_videos = [];
+    const newVideo = {
+      id: Date.now(),
+      title,
+      module_type: normModule,
+      video_url,
+      sort_order: normSort,
+      is_active: normActive,
+      created_at: new Date().toISOString()
+    };
+    db.memoryStore.hero_videos.push(newVideo);
+    res.status(201).json({ success: true, message: 'Header video added!', video: newVideo });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function updateHeroVideo(req, res) {
+  try {
+    const { id } = req.params;
+    const { title, module_type = 'all', video_url, sort_order = 0, is_active = 1 } = req.body || {};
+    if (!title) {
+      return res.status(400).json({ success: false, message: 'Video title is required' });
+    }
+    const normModule = module_type === 'daily_needs' ? 'grocery' : module_type;
+    const normSort = Number.isFinite(Number(sort_order)) ? Number(sort_order) : 0;
+    const normActive = is_active ? 1 : 0;
+
+    if (db.isConnected()) {
+      await db.query(
+        'UPDATE hero_videos SET title = ?, module_type = ?, video_url = COALESCE(NULLIF(?, ""), video_url), sort_order = ?, is_active = ? WHERE id = ?',
+        [title, normModule, video_url || '', normSort, normActive, id]
+      );
+      return res.json({ success: true, message: 'Header video updated!' });
+    }
+
+    const v = (db.memoryStore.hero_videos || []).find((item) => item.id == id);
+    if (!v) return res.status(404).json({ success: false, message: 'Header video not found' });
+    v.title = title;
+    v.module_type = normModule;
+    if (video_url) v.video_url = video_url;
+    v.sort_order = normSort;
+    v.is_active = normActive;
+    res.json({ success: true, message: 'Header video updated!', video: v });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function toggleHeroVideoStatus(req, res) {
+  try {
+    const { id } = req.params;
+    const { is_active } = req.body;
+    if (db.isConnected()) {
+      await db.query('UPDATE hero_videos SET is_active = ? WHERE id = ?', [is_active ? 1 : 0, id]);
+    } else {
+      const v = (db.memoryStore.hero_videos || []).find((item) => item.id == id);
+      if (v) v.is_active = is_active ? 1 : 0;
+    }
+    res.json({ success: true, message: 'Header video status updated' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function deleteHeroVideo(req, res) {
+  try {
+    const { id } = req.params;
+    if (db.isConnected()) {
+      await db.query('DELETE FROM hero_videos WHERE id = ?', [id]);
+    } else {
+      db.memoryStore.hero_videos = (db.memoryStore.hero_videos || []).filter((v) => v.id != id);
+    }
+    res.json({ success: true, message: 'Header video deleted' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1414,5 +1538,10 @@ module.exports = {
   updateSettings,
   getDatabaseInspector,
   resetAllData,
-  bulkDeleteRecords
+  bulkDeleteRecords,
+  getAllHeroVideos,
+  createHeroVideo,
+  updateHeroVideo,
+  toggleHeroVideoStatus,
+  deleteHeroVideo
 };

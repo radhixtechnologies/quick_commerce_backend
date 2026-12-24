@@ -22,7 +22,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 15 * 1024 * 1024 } // 15MB
+  limits: { fileSize: 60 * 1024 * 1024 } // 60MB for images, docs & header videos
 });
 
 // Single file upload endpoint (accepts 'file', 'image', or 'document' field name)

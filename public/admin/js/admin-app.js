@@ -358,6 +358,12 @@ function loadModule(moduleName, keepDrawerOpen = false) {
       renderBanners(container);
       break;
 
+    case 'hero-videos':
+      titleElem.textContent = 'Header Hero Videos';
+      descElem.textContent = 'Upload & sequence auto-playing header videos for Food and Daily Needs';
+      renderHeroVideos(container);
+      break;
+
     case 'notifications':
       titleElem.textContent = 'Notification System';
       descElem.textContent = 'Broadcast push & in-app notifications to customers, vendors, and riders';
@@ -2513,6 +2519,184 @@ async function deleteBannerAction(id) {
     await apiRequest(`/admin/banners/${id}`, { method: 'DELETE' });
     showToast('Banner deleted');
     loadModule('banners');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 4.21 HEADER HERO VIDEOS (Sequential Multi-Video Upload for Food & Daily Needs)
+// -----------------------------------------------------------------------------
+async function renderHeroVideos(container) {
+  let videos = [];
+  try {
+    const res = await apiRequest('/admin/hero-videos');
+    videos = res.videos || [];
+  } catch (e) {
+    videos = [];
+  }
+  window.__adminHeroVideosList = videos;
+
+  container.innerHTML = `
+    <div class="card-panel">
+      <div class="panel-header">
+        <div>
+          <h3>App Header Videos (${videos.length})</h3>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">Upload multiple videos for Food & Daily Needs top headers. They play one after another in Sequence (#0, #1, #2...).</p>
+        </div>
+        <button class="btn-primary" onclick="openNewHeroVideoModal()">+ Upload Header Video</button>
+      </div>
+      ${videos.length > 0 ? renderBulkToolbar('hero_videos', 'hero-videos') : ''}
+      ${videos.length === 0 ? `
+        <div style="text-align:center; padding:40px 20px; color:var(--text-muted); border:1px dashed var(--border-color); border-radius:12px;">
+          <div style="font-size:36px; margin-bottom:8px;">🎬</div>
+          <p style="font-weight:700; color:var(--text-dark);">No custom header videos uploaded yet</p>
+          <p style="font-size:12.5px; margin-top:4px;">Click "+ Upload Header Video" to add sequenced MP4 videos for Food & Daily Needs headers.</p>
+        </div>
+      ` : `
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
+          ${videos.map(v => {
+            const srcUrl = v.video_url && v.video_url.startsWith('/uploads') ? (backendBase + v.video_url) : v.video_url;
+            return `
+            <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); overflow:hidden; background:white;">
+              <div style="height:160px; position:relative; background:#0F172A;">
+                <video src="${srcUrl}" muted loop playsinline controls style="width:100%; height:100%; object-fit:cover;"></video>
+                <span style="position:absolute; top:10px; left:10px; z-index:3; background:rgba(0,0,0,0.75); color:#F59E0B; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; text-transform:uppercase;">
+                  ${v.module_type === 'grocery' ? '🥦 DAILY NEEDS' : (v.module_type === 'food' ? '🍔 FOOD' : '🌐 ALL')}
+                </span>
+                <span style="position:absolute; top:10px; right:10px; z-index:3; background:rgba(15,23,42,0.85); color:#38BDF8; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px;">
+                  Seq #${v.sort_order ?? 0}
+                </span>
+              </div>
+              <div style="padding:12px 14px;">
+                <div style="font-weight:800; font-size:14px; color:var(--text-dark); margin-bottom:8px;">${v.title || 'Header Video'}</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    ${bulkRowCheckbox('hero_videos', v.id)}
+                    <span class="status-badge ${v.is_active ? 'badge-active' : 'badge-cancelled'}">${v.is_active ? 'ACTIVE' : 'PAUSED'}</span>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="openEditHeroVideoModal(${v.id})">Edit</button>
+                    <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="toggleHeroVideoAction(${v.id}, ${v.is_active ? 0 : 1})">
+                      ${v.is_active ? 'Pause' : 'Activate'}
+                    </button>
+                    <button class="btn-outline" style="padding:4px 10px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteHeroVideoAction(${v.id})">Delete</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+          }).join('')}
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function openNewHeroVideoModal() {
+  document.getElementById('editHeroVideoId').value = '';
+  document.getElementById('heroVideoModalTitle').textContent = 'Add Header Video';
+  document.getElementById('saveHeroVideoBtn').textContent = 'Publish Video';
+  document.getElementById('newHeroVideoModule').value = 'all';
+  document.getElementById('newHeroVideoTitle').value = '';
+  document.getElementById('newHeroVideoSortOrder').value = '0';
+  document.getElementById('newHeroVideoUrl').value = '';
+  const statusEl = document.getElementById('heroVideoUploadStatus');
+  if (statusEl) statusEl.textContent = 'Upload .mp4/.mov video (up to 60MB) or paste a direct video URL.';
+  openModal('addHeroVideoModal');
+}
+
+function openEditHeroVideoModal(id) {
+  const v = (window.__adminHeroVideosList || []).find((item) => item.id == id);
+  if (!v) return;
+  document.getElementById('editHeroVideoId').value = v.id;
+  document.getElementById('heroVideoModalTitle').textContent = 'Edit Header Video';
+  document.getElementById('saveHeroVideoBtn').textContent = 'Update Video';
+  document.getElementById('newHeroVideoModule').value = v.module_type || 'all';
+  document.getElementById('newHeroVideoTitle').value = v.title || '';
+  document.getElementById('newHeroVideoSortOrder').value = v.sort_order ?? 0;
+  document.getElementById('newHeroVideoUrl').value = v.video_url || '';
+  const statusEl = document.getElementById('heroVideoUploadStatus');
+  if (statusEl) statusEl.textContent = 'Upload a new video to replace or update sequence/title.';
+  openModal('addHeroVideoModal');
+}
+
+async function handleHeroVideoFileSelect(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('heroVideoUploadStatus');
+  if (statusEl) statusEl.textContent = `Uploading ${file.name}... please wait`;
+
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = localStorage.getItem('adminToken') || '';
+    const res = await fetch(`${API_BASE}/upload`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Video upload failed');
+    }
+    document.getElementById('newHeroVideoUrl').value = data.url;
+    if (!document.getElementById('newHeroVideoTitle').value.trim()) {
+      document.getElementById('newHeroVideoTitle').value = file.name.replace(/\.[^.]+$/, '');
+    }
+    if (statusEl) statusEl.textContent = `✅ Uploaded: ${data.url}`;
+    showToast('Video uploaded successfully!');
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `❌ Upload error: ${err.message}`;
+    showToast(`Upload error: ${err.message}`);
+  }
+}
+
+async function saveHeroVideoAction() {
+  const editId = document.getElementById('editHeroVideoId').value.trim();
+  const module_type = document.getElementById('newHeroVideoModule').value;
+  const title = document.getElementById('newHeroVideoTitle').value.trim();
+  const sort_order = parseInt(document.getElementById('newHeroVideoSortOrder').value || '0', 10) || 0;
+  const video_url = document.getElementById('newHeroVideoUrl').value.trim();
+
+  if (!title) return showToast('Video title is required');
+  if (!video_url) return showToast('Video URL or uploaded video file is required');
+
+  const payload = { module_type, title, sort_order, video_url, is_active: 1 };
+  try {
+    if (editId) {
+      await apiRequest(`/admin/hero-videos/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Header video updated!');
+    } else {
+      await apiRequest('/admin/hero-videos', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Header video published!');
+    }
+    closeModal('addHeroVideoModal');
+    loadModule('hero-videos');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+async function toggleHeroVideoAction(id, is_active) {
+  try {
+    await apiRequest(`/admin/hero-videos/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active })
+    });
+    showToast('Header video status updated');
+    loadModule('hero-videos');
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  }
+}
+
+async function deleteHeroVideoAction(id) {
+  if (!confirm('Delete this header video?')) return;
+  try {
+    await apiRequest(`/admin/hero-videos/${id}`, { method: 'DELETE' });
+    showToast('Header video deleted');
+    loadModule('hero-videos');
   } catch (err) {
     showToast(`Error: ${err.message}`);
   }

@@ -108,6 +108,10 @@
         <span class="icon">🖼️</span>
         <span>Banners</span>
       </a>
+      <a class="nav-item" data-module="hero-videos">
+        <span class="icon">🎬</span>
+        <span>Header Videos</span>
+      </a>
       <a class="nav-item" data-module="notifications">
         <span class="icon">🔔</span>
         <span>Notifications</span>
@@ -529,8 +533,47 @@
     </div>
   </div>
 
+  <!-- MODAL 6: ADD / EDIT HEADER HERO VIDEO -->
+  <div class="modal-overlay" id="addHeroVideoModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="heroVideoModalTitle">Add Header Video</h3>
+        <button class="modal-close-btn" onclick="closeModal('addHeroVideoModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editHeroVideoId" value="" />
+        <div class="form-group">
+          <label>Target App Section *</label>
+          <select class="form-control" id="newHeroVideoModule">
+            <option value="all">🌐 All (Food & Daily Needs)</option>
+            <option value="food">🍔 Food Header</option>
+            <option value="grocery">🥦 Daily Needs (Grocery) Header</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Video Title *</label>
+          <input type="text" class="form-control" id="newHeroVideoTitle" placeholder="e.g. Food Hero Clip 1" />
+        </div>
+        <div class="form-group">
+          <label>Sequence / Sort Order * <span style="font-weight:400; color:var(--text-muted); font-size:11px;">(Lower plays first: 0, 1, 2...)</span></label>
+          <input type="number" class="form-control" id="newHeroVideoSortOrder" value="0" min="0" />
+        </div>
+        <div class="form-group">
+          <label>Video URL or Upload MP4 File *</label>
+          <input type="text" class="form-control" id="newHeroVideoUrl" placeholder="https://... or /uploads/video.mp4" />
+          <input type="file" accept="video/*" style="margin-top:8px; font-size:12px;" onchange="handleHeroVideoFileSelect(this)" />
+          <small id="heroVideoUploadStatus" style="display:block; margin-top:4px; color:var(--text-muted); font-size:11px;">Upload .mp4/.mov video (up to 60MB) or paste a direct video URL.</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('addHeroVideoModal')">Cancel</button>
+        <button class="btn-primary" id="saveHeroVideoBtn" onclick="saveHeroVideoAction()">Publish Video</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MAIN APP SCRIPT WITH CACHE-BUSTER -->
-  <script src="/admin/js/admin-app.js?v=3.2"></script>
+  <script src="/admin/js/admin-app.js?v=3.3"></script>
 
 </body>
 </html>

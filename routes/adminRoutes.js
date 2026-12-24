@@ -87,4 +87,11 @@ router.post('/reset-all-data', adminController.resetAllData);
 // 4.20 Bulk / Multi-Select Delete across modules
 router.post('/bulk-delete', adminController.bulkDeleteRecords);
 
+// 4.21 Header Hero Videos
+router.get('/hero-videos', adminController.getAllHeroVideos);
+router.post('/hero-videos', adminController.createHeroVideo);
+router.put('/hero-videos/:id', adminController.updateHeroVideo);
+router.patch('/hero-videos/:id/status', adminController.toggleHeroVideoStatus);
+router.delete('/hero-videos/:id', adminController.deleteHeroVideo);
+
 module.exports = router;
