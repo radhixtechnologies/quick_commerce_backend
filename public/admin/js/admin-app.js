@@ -2594,7 +2594,8 @@ async function renderHeroVideos(container) {
     ` : `
       <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
         ${videos.map(v => {
-          const srcUrl = v.video_url && v.video_url.startsWith('/uploads') ? (backendBase + v.video_url) : v.video_url;
+          const mediaBase = (window.location.origin && !window.location.origin.includes('file:')) ? window.location.origin : '';
+          const srcUrl = v.video_url && v.video_url.startsWith('/uploads') ? (mediaBase + v.video_url) : v.video_url;
           return `
           <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); overflow:hidden; background:white;">
             <div style="height:160px; position:relative; background:#0F172A;">
