@@ -2532,69 +2532,101 @@ async function deleteBannerAction(id) {
 // 4.21 HEADER HERO VIDEOS (Sequential Multi-Video Upload for Food & Daily Needs)
 // -----------------------------------------------------------------------------
 async function renderHeroVideos(container) {
-  let videos = [];
-  try {
-    const res = await apiRequest('/admin/hero-videos');
-    videos = res.videos || [];
-  } catch (e) {
-    videos = [];
-  }
-  if (currentModule !== 'hero-videos') return;
-  window.__adminHeroVideosList = videos;
-
+  if (!container) return;
+  // Render shell immediately so "+ Upload Header Video" is always visible without waiting
   container.innerHTML = `
     <div class="card-panel">
       <div class="panel-header">
         <div>
-          <h3>App Header Videos (${videos.length})</h3>
+          <h3 id="heroVideosHeading">App Header Videos</h3>
           <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">Upload multiple videos for Food & Daily Needs top headers. They play one after another in Sequence (#0, #1, #2...).</p>
         </div>
         <button class="btn-primary" onclick="openNewHeroVideoModal()">+ Upload Header Video</button>
       </div>
-      ${videos.length > 0 ? renderBulkToolbar('hero_videos', 'hero-videos') : ''}
-      ${videos.length === 0 ? `
-        <div style="text-align:center; padding:40px 20px; color:var(--text-muted); border:1px dashed var(--border-color); border-radius:12px;">
-          <div style="font-size:36px; margin-bottom:8px;">🎬</div>
-          <p style="font-weight:700; color:var(--text-dark);">No custom header videos uploaded yet</p>
-          <p style="font-size:12.5px; margin-top:4px;">Click "+ Upload Header Video" to add sequenced MP4 videos for Food & Daily Needs headers.</p>
-        </div>
-      ` : `
-        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
-          ${videos.map(v => {
-            const srcUrl = v.video_url && v.video_url.startsWith('/uploads') ? (backendBase + v.video_url) : v.video_url;
-            return `
-            <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); overflow:hidden; background:white;">
-              <div style="height:160px; position:relative; background:#0F172A;">
-                <video src="${srcUrl}" muted loop playsinline controls style="width:100%; height:100%; object-fit:cover;"></video>
-                <span style="position:absolute; top:10px; left:10px; z-index:3; background:rgba(0,0,0,0.75); color:#F59E0B; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; text-transform:uppercase;">
-                  ${v.module_type === 'grocery' ? '🥦 DAILY NEEDS' : (v.module_type === 'food' ? '🍔 FOOD' : '🌐 ALL')}
-                </span>
-                <span style="position:absolute; top:10px; right:10px; z-index:3; background:rgba(15,23,42,0.85); color:#38BDF8; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px;">
-                  Seq #${v.sort_order ?? 0}
-                </span>
-              </div>
-              <div style="padding:12px 14px;">
-                <div style="font-weight:800; font-size:14px; color:var(--text-dark); margin-bottom:8px;">${v.title || 'Header Video'}</div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    ${bulkRowCheckbox('hero_videos', v.id)}
-                    <span class="status-badge ${v.is_active ? 'badge-active' : 'badge-cancelled'}">${v.is_active ? 'ACTIVE' : 'PAUSED'}</span>
-                  </div>
-                  <div style="display:flex; gap:6px;">
-                    <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="openEditHeroVideoModal(${v.id})">Edit</button>
-                    <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="toggleHeroVideoAction(${v.id}, ${v.is_active ? 0 : 1})">
-                      ${v.is_active ? 'Pause' : 'Activate'}
-                    </button>
-                    <button class="btn-outline" style="padding:4px 10px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteHeroVideoAction(${v.id})">Delete</button>
-                  </div>
+      <div id="heroVideosBody" style="text-align:center; padding:32px 20px; color:var(--text-muted); font-size:13px;">
+        Loading header videos...
+      </div>
+    </div>
+  `;
+
+  let videos = [];
+  let loadError = '';
+  try {
+    const res = await Promise.race([
+      apiRequest('/admin/hero-videos'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out')), 10000))
+    ]);
+    videos = res.videos || [];
+  } catch (e) {
+    videos = [];
+    loadError = e.message || 'Could not load header videos';
+  }
+  if (currentModule !== 'hero-videos') return;
+  window.__adminHeroVideosList = videos;
+
+  const headingEl = document.getElementById('heroVideosHeading');
+  if (headingEl) headingEl.textContent = `App Header Videos (${videos.length})`;
+  const bodyEl = document.getElementById('heroVideosBody');
+  if (!bodyEl) return;
+
+  if (loadError) {
+    bodyEl.innerHTML = `
+      <div style="text-align:center; padding:36px 20px; color:var(--text-muted); border:1px dashed #FCA5A5; border-radius:12px; background:#FEF2F2;">
+        <div style="font-size:32px; margin-bottom:8px;">⚠️</div>
+        <p style="font-weight:700; color:#991B1B;">${loadError}</p>
+        <p style="font-size:12px; margin-top:4px; color:#7F1D1D;">Ensure the backend server is updated/restarted, then click Retry.</p>
+        <button class="btn-outline" style="margin-top:12px;" onclick="loadModule('hero-videos')">Retry</button>
+      </div>
+    `;
+    return;
+  }
+
+  bodyEl.style.textAlign = 'left';
+  bodyEl.style.padding = '0';
+  bodyEl.innerHTML = `
+    ${videos.length > 0 ? renderBulkToolbar('hero_videos', 'hero-videos') : ''}
+    ${videos.length === 0 ? `
+      <div style="text-align:center; padding:40px 20px; color:var(--text-muted); border:1px dashed var(--border-color); border-radius:12px;">
+        <div style="font-size:36px; margin-bottom:8px;">🎬</div>
+        <p style="font-weight:700; color:var(--text-dark);">No custom header videos uploaded yet</p>
+        <p style="font-size:12.5px; margin-top:4px;">Click "+ Upload Header Video" to add sequenced MP4 videos for Food & Daily Needs headers.</p>
+      </div>
+    ` : `
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
+        ${videos.map(v => {
+          const srcUrl = v.video_url && v.video_url.startsWith('/uploads') ? (backendBase + v.video_url) : v.video_url;
+          return `
+          <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); overflow:hidden; background:white;">
+            <div style="height:160px; position:relative; background:#0F172A;">
+              <video src="${srcUrl}" muted loop playsinline controls style="width:100%; height:100%; object-fit:cover;"></video>
+              <span style="position:absolute; top:10px; left:10px; z-index:3; background:rgba(0,0,0,0.75); color:#F59E0B; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; text-transform:uppercase;">
+                ${v.module_type === 'grocery' ? '🥦 DAILY NEEDS' : (v.module_type === 'food' ? '🍔 FOOD' : '🌐 ALL')}
+              </span>
+              <span style="position:absolute; top:10px; right:10px; z-index:3; background:rgba(15,23,42,0.85); color:#38BDF8; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px;">
+                Seq #${v.sort_order ?? 0}
+              </span>
+            </div>
+            <div style="padding:12px 14px;">
+              <div style="font-weight:800; font-size:14px; color:var(--text-dark); margin-bottom:8px;">${v.title || 'Header Video'}</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  ${bulkRowCheckbox('hero_videos', v.id)}
+                  <span class="status-badge ${v.is_active ? 'badge-active' : 'badge-cancelled'}">${v.is_active ? 'ACTIVE' : 'PAUSED'}</span>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="openEditHeroVideoModal(${v.id})">Edit</button>
+                  <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="toggleHeroVideoAction(${v.id}, ${v.is_active ? 0 : 1})">
+                    ${v.is_active ? 'Pause' : 'Activate'}
+                  </button>
+                  <button class="btn-outline" style="padding:4px 10px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteHeroVideoAction(${v.id})">Delete</button>
                 </div>
               </div>
             </div>
-          `;
-          }).join('')}
-        </div>
-      `}
-    </div>
+          </div>
+        `;
+        }).join('')}
+      </div>
+    `}
   `;
 }
 
@@ -2644,7 +2676,7 @@ function openEditHeroVideoModal(id) {
   openModal('addHeroVideoModal');
 }
 
-function handleHeroVideoFileSelect(input) {
+async function handleHeroVideoFileSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   const loader = document.getElementById('heroVideoUploadLoader');
@@ -2666,7 +2698,7 @@ function handleHeroVideoFileSelect(input) {
 
   const formData = new FormData();
   formData.append('file', file);
-  const token = localStorage.getItem('adminToken') || '';
+  const token = (await ensureAdminAuth()) || '';
 
   const xhr = new XMLHttpRequest();
   xhr.open('POST', `${API_BASE}/upload`, true);
