@@ -2176,6 +2176,19 @@ async function renderCoupons(container) {
 // -----------------------------------------------------------------------------
 // 4.12 BANNERS & PROMOTIONS
 // -----------------------------------------------------------------------------
+const BANNER_PLACEMENT_LABELS = {
+  home_top: '🏠 Home Top',
+  after_99_products: '🔥 After ₹99 Products',
+  home_bottom: '⬇️ Home Page End',
+  category_top: '📂 Category Top',
+  cart_page: '🛒 Cart Page',
+  custom: '🔗 Custom Route'
+};
+
+function getPlacementLabel(placement) {
+  return BANNER_PLACEMENT_LABELS[placement] || `🔗 ${placement || 'home_top'}`;
+}
+
 async function renderBanners(container) {
   let banners = [];
   try {
@@ -2184,21 +2197,22 @@ async function renderBanners(container) {
   } catch (e) {
     banners = [];
   }
+  window.__adminBannersList = banners;
 
   container.innerHTML = `
     <div class="card-panel">
       <div class="panel-header">
         <div>
-          <h3>Category-Wise App Banners (${banners.length})</h3>
-          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">Banners added here automatically appear in the Vendor App for the selected category.</p>
+          <h3>App Banners & Placements (${banners.length})</h3>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">Control where each banner appears in the app (Home Top, After ₹99 Products, Page End, or any custom route).</p>
         </div>
-        <button class="btn-primary" onclick="openModal('addBannerModal')">+ Add Category Banner</button>
+        <button class="btn-primary" onclick="openNewBannerModal()">+ Add App Banner</button>
       </div>
       ${banners.length === 0 ? `
         <div style="text-align:center; padding:40px 20px; color:var(--text-muted); border:1px dashed var(--border-color); border-radius:12px;">
           <div style="font-size:36px; margin-bottom:8px;">🖼️</div>
           <p style="font-weight:700; color:var(--text-dark);">No banners added yet</p>
-          <p style="font-size:12.5px; margin-top:4px;">Click "+ Add Category Banner" to publish promotional banners to the Vendor App.</p>
+          <p style="font-size:12.5px; margin-top:4px;">Click "+ Add App Banner" to publish promotional banners with custom placements & routes.</p>
         </div>
       ` : `
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
@@ -2210,13 +2224,27 @@ async function renderBanners(container) {
                   <div style="font-size:17px; font-weight:800;">${b.title || ''}</div>
                   ${b.subtitle ? `<div style="font-size:12px; margin-top:4px; opacity:0.95;">${b.subtitle}</div>` : ''}
                 </div>
-                <span style="position:absolute; top:10px; left:10px; z-index:3; background:rgba(0,0,0,0.7); color:#F59E0B; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; text-transform:uppercase;">
+                <span style="position:absolute; top:10px; left:10px; z-index:3; background:rgba(0,0,0,0.72); color:#F59E0B; font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; text-transform:uppercase;">
                   ${b.module_type || 'ALL'}
                 </span>
+                <span style="position:absolute; top:10px; right:10px; z-index:3; background:rgba(15,23,42,0.82); color:#38BDF8; font-size:10px; font-weight:700; padding:3px 8px; border-radius:12px;">
+                  ${getPlacementLabel(b.placement)}
+                </span>
+                ${b.target_route ? `
+                  <span style="position:absolute; bottom:8px; left:10px; z-index:3; background:rgba(0,0,0,0.72); color:#A7F3D0; font-size:10px; font-weight:600; padding:2px 8px; border-radius:10px;">
+                    Route: ${b.target_route}
+                  </span>
+                ` : ''}
               </div>
-              <div style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <span class="status-badge ${b.is_active ? 'badge-active' : 'badge-cancelled'}">${b.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
-                <div style="display:flex; gap:8px;">
+              <div style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span class="status-badge ${b.is_active ? 'badge-active' : 'badge-cancelled'}">${b.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+                  <span style="font-size:11px; color:var(--text-muted);">#${b.sort_order ?? 0}</span>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="openEditBannerModal(${b.id})">
+                    Edit
+                  </button>
                   <button class="btn-outline" style="padding:4px 10px; font-size:11px;" onclick="toggleBannerAction(${b.id}, ${b.is_active ? 0 : 1})">
                     ${b.is_active ? 'Pause' : 'Activate'}
                   </button>
@@ -2233,6 +2261,48 @@ async function renderBanners(container) {
   `;
 }
 
+function handleBannerPlacementChange() {
+  const placement = document.getElementById('newBannerPlacement').value;
+  const routeInput = document.getElementById('newBannerRoute');
+  if (!routeInput) return;
+  if (placement === 'home_top' || placement === 'after_99_products' || placement === 'home_bottom') {
+    if (!routeInput.value.trim()) routeInput.value = '/home';
+  }
+}
+
+function openNewBannerModal() {
+  document.getElementById('editBannerId').value = '';
+  document.getElementById('bannerModalTitle').textContent = 'Add App Banner';
+  document.getElementById('saveBannerBtn').textContent = 'Publish Banner';
+  document.getElementById('newBannerModule').value = 'all';
+  document.getElementById('newBannerPlacement').value = 'home_top';
+  document.getElementById('newBannerRoute').value = '/home';
+  document.getElementById('newBannerTitle').value = '';
+  document.getElementById('newBannerSubtitle').value = '';
+  document.getElementById('newBannerSortOrder').value = '0';
+  document.getElementById('newBannerImageUrl').value = '';
+  openModal('addBannerModal');
+}
+
+function openEditBannerModal(id) {
+  const b = (window.__adminBannersList || []).find((item) => item.id == id);
+  if (!b) return;
+  document.getElementById('editBannerId').value = b.id;
+  document.getElementById('bannerModalTitle').textContent = 'Edit App Banner';
+  document.getElementById('saveBannerBtn').textContent = 'Update Banner';
+  document.getElementById('newBannerModule').value = b.module_type || 'all';
+  const placementSelect = document.getElementById('newBannerPlacement');
+  const pVal = b.placement || 'home_top';
+  const hasOption = Array.from(placementSelect.options).some((o) => o.value === pVal);
+  placementSelect.value = hasOption ? pVal : 'custom';
+  document.getElementById('newBannerRoute').value = b.target_route || (hasOption ? '' : pVal);
+  document.getElementById('newBannerTitle').value = b.title || '';
+  document.getElementById('newBannerSubtitle').value = b.subtitle || '';
+  document.getElementById('newBannerSortOrder').value = b.sort_order ?? 0;
+  document.getElementById('newBannerImageUrl').value = b.image_url || '';
+  openModal('addBannerModal');
+}
+
 function handleBannerFileSelect(input) {
   const file = input.files && input.files[0];
   if (!file) return;
@@ -2246,23 +2316,46 @@ function handleBannerFileSelect(input) {
 }
 
 async function saveBannerAction() {
+  const editId = document.getElementById('editBannerId').value.trim();
   const module_type = document.getElementById('newBannerModule').value;
+  const placement = document.getElementById('newBannerPlacement').value;
+  const target_route = document.getElementById('newBannerRoute').value.trim();
   const title = document.getElementById('newBannerTitle').value.trim();
   const subtitle = document.getElementById('newBannerSubtitle').value.trim();
+  const sort_order = parseInt(document.getElementById('newBannerSortOrder').value || '0', 10) || 0;
   const image_url = document.getElementById('newBannerImageUrl').value.trim();
 
   if (!title) return showToast('Banner title is required');
+  if (placement === 'custom' && !target_route) {
+    return showToast('Please enter a Target Route / Custom Slot for custom placement');
+  }
+
+  const payload = {
+    module_type,
+    placement,
+    target_route: target_route || null,
+    title,
+    subtitle,
+    sort_order,
+    image_url,
+    is_active: 1
+  };
 
   try {
-    await apiRequest('/admin/banners', {
-      method: 'POST',
-      body: JSON.stringify({ module_type, title, subtitle, image_url, is_active: 1 })
-    });
-    showToast('Category banner published to Vendor App!');
+    if (editId) {
+      await apiRequest(`/admin/banners/${editId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      showToast('Banner updated successfully!');
+    } else {
+      await apiRequest('/admin/banners', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      showToast('Banner published successfully!');
+    }
     closeModal('addBannerModal');
-    document.getElementById('newBannerTitle').value = '';
-    document.getElementById('newBannerSubtitle').value = '';
-    document.getElementById('newBannerImageUrl').value = '';
     loadModule('banners');
   } catch (err) {
     showToast(`Error: ${err.message}`);

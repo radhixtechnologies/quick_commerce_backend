@@ -150,9 +150,12 @@ async function getProducts(req, res) {
 
 async function getBanners(req, res) {
   try {
-    const { type, category, module_type } = req.query;
+    const { type, category, module_type, placement, route, target_route } = req.query;
     const mod = module_type || category;
+    const normPlacement = placement ? String(placement).trim() : '';
+    const normRoute = (target_route || route) ? String(target_route || route).trim() : '';
     let banners = [];
+
     if (db.isConnected()) {
       let sql = 'SELECT * FROM banners WHERE is_active = 1';
       const params = [];
@@ -164,15 +167,37 @@ async function getBanners(req, res) {
         sql += " AND (module_type = 'all' OR module_type = ? OR module_type IS NULL)";
         params.push(mod);
       }
-      sql += ' ORDER BY id DESC, sort_order ASC';
+      if (normPlacement && normPlacement !== 'all') {
+        if (normPlacement === 'home_top') {
+          sql += " AND (placement = 'home_top' OR placement IS NULL OR placement = '')";
+        } else {
+          sql += ' AND placement = ?';
+          params.push(normPlacement);
+        }
+      }
+      if (normRoute && normRoute !== 'all') {
+        sql += " AND (target_route = ? OR target_route = 'all' OR target_route = '*')";
+        params.push(normRoute);
+      }
+      sql += ' ORDER BY sort_order ASC, id DESC';
       banners = await db.query(sql, params);
     } else {
-      banners = (db.memoryStore.banners || []).filter((b) => {
-        if (b.is_active === 0 || b.is_active === false) return false;
-        if (type && b.banner_type !== type) return false;
-        if (mod && mod !== 'all' && b.module_type && b.module_type !== 'all' && b.module_type !== mod) return false;
-        return true;
-      });
+      banners = (db.memoryStore.banners || [])
+        .filter((b) => {
+          if (b.is_active === 0 || b.is_active === false) return false;
+          if (type && b.banner_type !== type) return false;
+          if (mod && mod !== 'all' && b.module_type && b.module_type !== 'all' && b.module_type !== mod) return false;
+          if (normPlacement && normPlacement !== 'all') {
+            const bPlacement = b.placement || 'home_top';
+            if (bPlacement !== normPlacement) return false;
+          }
+          if (normRoute && normRoute !== 'all') {
+            const bRoute = b.target_route || '';
+            if (bRoute !== normRoute && bRoute !== 'all' && bRoute !== '*') return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || (b.id - a.id));
     }
 
     res.json({ success: true, count: banners.length, banners });

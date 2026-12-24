@@ -115,6 +115,8 @@ const memoryStore = {
       subtitle: 'Freshly cooked & delivered in 20 mins',
       module_type: 'food',
       banner_type: 'home',
+      placement: 'home_top',
+      target_route: '/home',
       image_url: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=1200&q=80',
       is_active: 1,
       sort_order: 1
@@ -125,6 +127,8 @@ const memoryStore = {
       subtitle: 'Order Chole Bhature, Fries, Pulao & more at ₹99',
       module_type: 'food',
       banner_type: 'home',
+      placement: 'after_99_products',
+      target_route: '/home',
       image_url: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=1200&q=80',
       is_active: 1,
       sort_order: 2
@@ -135,6 +139,8 @@ const memoryStore = {
       subtitle: 'Farm fresh veggies, fruits & dairy at your doorstep',
       module_type: 'grocery',
       banner_type: 'home',
+      placement: 'home_top',
+      target_route: '/home',
       image_url: 'https://quick-commerce-backend-a3f7.onrender.com/images/grocery_store.jpg',
       is_active: 1,
       sort_order: 1
@@ -145,6 +151,8 @@ const memoryStore = {
       subtitle: 'Milk, Paneer, Strawberries & Dry Fruits in 10 mins',
       module_type: 'grocery',
       banner_type: 'home',
+      placement: 'home_bottom',
+      target_route: '/home',
       image_url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1200&q=80',
       is_active: 1,
       sort_order: 2
@@ -232,6 +240,8 @@ async function ensureLongTextImageColumns() {
     'ALTER TABLE banners MODIFY COLUMN image_url LONGTEXT NOT NULL',
     'ALTER TABLE banners ADD COLUMN subtitle VARCHAR(255) DEFAULT NULL',
     "ALTER TABLE banners ADD COLUMN module_type VARCHAR(40) DEFAULT 'all'",
+    "ALTER TABLE banners ADD COLUMN placement VARCHAR(80) NOT NULL DEFAULT 'home_top'",
+    'ALTER TABLE banners ADD COLUMN target_route VARCHAR(150) DEFAULT NULL',
     "ALTER TABLE delivery_boys MODIFY COLUMN vehicle_type VARCHAR(40) NOT NULL DEFAULT 'bike'",
     'ALTER TABLE delivery_boys MODIFY COLUMN license_doc_url LONGTEXT DEFAULT NULL, MODIFY COLUMN aadhaar_doc_url LONGTEXT DEFAULT NULL',
     'ALTER TABLE delivery_boys ADD COLUMN selfie_url LONGTEXT DEFAULT NULL',

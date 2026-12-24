@@ -56,6 +56,7 @@ router.post('/coupons', adminController.createCoupon);
 // 4.12 Banners
 router.get('/banners', adminController.getAllBanners);
 router.post('/banners', adminController.createBanner);
+router.put('/banners/:id', adminController.updateBanner);
 router.patch('/banners/:id/status', adminController.toggleBannerStatus);
 router.delete('/banners/:id', adminController.deleteBanner);
 

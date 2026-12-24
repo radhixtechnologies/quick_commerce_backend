@@ -539,8 +539,12 @@ DROP TABLE IF EXISTS `banners`;
 CREATE TABLE `banners` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `title` VARCHAR(150) NOT NULL,
+  `subtitle` VARCHAR(255) DEFAULT NULL,
+  `module_type` VARCHAR(40) DEFAULT 'all',
   `banner_type` ENUM('home', 'promotional', 'offer', 'category') NOT NULL DEFAULT 'home',
-  `image_url` VARCHAR(255) NOT NULL,
+  `placement` VARCHAR(80) NOT NULL DEFAULT 'home_top',
+  `target_route` VARCHAR(150) DEFAULT NULL,
+  `image_url` LONGTEXT NOT NULL,
   `link_type` VARCHAR(50) DEFAULT 'category',
   `link_id` VARCHAR(100) DEFAULT NULL,
   `is_active` BOOLEAN NOT NULL DEFAULT TRUE,

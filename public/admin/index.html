@@ -476,14 +476,15 @@
     </div>
   </div>
 
-  <!-- MODAL 5: ADD CATEGORY BANNER -->
+  <!-- MODAL 5: ADD / EDIT APP BANNER -->
   <div class="modal-overlay" id="addBannerModal">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>Add Category App Banner</h3>
+        <h3 id="bannerModalTitle">Add App Banner</h3>
         <button class="modal-close-btn" onclick="closeModal('addBannerModal')">&times;</button>
       </div>
       <div class="modal-body">
+        <input type="hidden" id="editBannerId" value="" />
         <div class="form-group">
           <label>Target App Category *</label>
           <select class="form-control" id="newBannerModule">
@@ -495,12 +496,32 @@
           </select>
         </div>
         <div class="form-group">
+          <label>Where to Show in App (Placement) *</label>
+          <select class="form-control" id="newBannerPlacement" onchange="handleBannerPlacementChange()">
+            <option value="home_top">🏠 Home Screen - Top Banner</option>
+            <option value="after_99_products">🔥 Home Screen - After ₹99 Products</option>
+            <option value="home_bottom">⬇️ Home Screen - Page End / Bottom</option>
+            <option value="category_top">📂 Category Screen - Top</option>
+            <option value="cart_page">🛒 Cart / Checkout Screen</option>
+            <option value="custom">🔗 Custom Route / Section (Enter Below)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Target Route / Custom Slot <span style="font-weight:400; color:var(--text-muted); font-size:11px;">(Optional unless Custom)</span></label>
+          <input type="text" class="form-control" id="newBannerRoute" placeholder="e.g. /home, /99-store, /grocery, after_99_products" />
+          <small style="display:block; margin-top:4px; color:var(--text-muted); font-size:11px;">Pass the app route or section key where this banner should appear (e.g. <code>/home</code>, <code>/99-store</code>, <code>all</code>).</small>
+        </div>
+        <div class="form-group">
           <label>Banner Headline Title *</label>
-          <input type="text" class="form-control" id="newBannerTitle" placeholder="e.g. Flat 30% Off Commission This Weekend!" />
+          <input type="text" class="form-control" id="newBannerTitle" placeholder="e.g. Flat 30% Off This Weekend!" />
         </div>
         <div class="form-group">
           <label>Subtitle / Offer Details</label>
           <input type="text" class="form-control" id="newBannerSubtitle" placeholder="e.g. Boost your store orders with featured placement" />
+        </div>
+        <div class="form-group">
+          <label>Display Sort Order</label>
+          <input type="number" class="form-control" id="newBannerSortOrder" value="0" min="0" placeholder="0" />
         </div>
         <div class="form-group">
           <label>Banner Image URL (or Upload Image)</label>
@@ -510,13 +531,13 @@
       </div>
       <div class="modal-footer">
         <button class="btn-outline" onclick="closeModal('addBannerModal')">Cancel</button>
-        <button class="btn-primary" onclick="saveBannerAction()">Publish Banner</button>
+        <button class="btn-primary" id="saveBannerBtn" onclick="saveBannerAction()">Publish Banner</button>
       </div>
     </div>
   </div>
 
   <!-- MAIN APP SCRIPT WITH CACHE-BUSTER -->
-  <script src="/admin/js/admin-app.js?v=2.9"></script>
+  <script src="/admin/js/admin-app.js?v=3.0"></script>
 
 </body>
 </html>

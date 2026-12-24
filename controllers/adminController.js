@@ -960,6 +960,12 @@ async function createBanner(req, res) {
       image_url = '',
       module_type = 'all',
       banner_type = 'home',
+      placement = 'home_top',
+      target_route,
+      route,
+      sort_order = 0,
+      link_type = 'category',
+      link_id = null,
       is_active = 1
     } = req.body;
 
@@ -968,13 +974,30 @@ async function createBanner(req, res) {
     }
 
     const normModule = module_type === 'service_based' ? 'services' : module_type;
+    const normPlacement = String(placement || 'home_top').trim() || 'home_top';
+    const rawRoute = target_route !== undefined ? target_route : route;
+    const normRoute = rawRoute && String(rawRoute).trim() ? String(rawRoute).trim() : null;
+    const normSortOrder = Number.isFinite(Number(sort_order)) ? Number(sort_order) : 0;
 
     if (db.isConnected()) {
       const result = await db.query(
-        'INSERT INTO banners (title, subtitle, image_url, module_type, banner_type, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, 0)',
-        [title, subtitle, image_url, normModule, banner_type, is_active ? 1 : 0]
+        'INSERT INTO banners (title, subtitle, image_url, module_type, banner_type, placement, target_route, link_type, link_id, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [title, subtitle, image_url, normModule, banner_type, normPlacement, normRoute, link_type, link_id, is_active ? 1 : 0, normSortOrder]
       );
-      const createdBanner = { id: result.insertId, title, subtitle, image_url, module_type: normModule, banner_type, is_active: is_active ? 1 : 0 };
+      const createdBanner = {
+        id: result.insertId,
+        title,
+        subtitle,
+        image_url,
+        module_type: normModule,
+        banner_type,
+        placement: normPlacement,
+        target_route: normRoute,
+        link_type,
+        link_id,
+        is_active: is_active ? 1 : 0,
+        sort_order: normSortOrder
+      };
       const io = req.app.get('io');
       if (io) io.emit('banner_updated', createdBanner);
       return res.status(201).json({
@@ -992,7 +1015,12 @@ async function createBanner(req, res) {
       image_url,
       module_type: normModule,
       banner_type,
+      placement: normPlacement,
+      target_route: normRoute,
+      link_type,
+      link_id,
       is_active: is_active ? 1 : 0,
+      sort_order: normSortOrder,
       created_at: new Date().toISOString()
     };
     db.memoryStore.banners.unshift(newBanner);
@@ -1001,6 +1029,77 @@ async function createBanner(req, res) {
     if (io) io.emit('banner_updated', newBanner);
 
     res.status(201).json({ success: true, message: 'Banner created successfully!', banner: newBanner });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function updateBanner(req, res) {
+  try {
+    const { id } = req.params;
+    const {
+      title,
+      subtitle,
+      image_url,
+      module_type,
+      banner_type,
+      placement,
+      target_route,
+      route,
+      sort_order,
+      is_active
+    } = req.body;
+
+    if (!title) {
+      return res.status(400).json({ success: false, message: 'Banner title is required' });
+    }
+
+    const normModule = (module_type === 'service_based' ? 'services' : module_type) || 'all';
+    const normPlacement = String(placement || 'home_top').trim() || 'home_top';
+    const rawRoute = target_route !== undefined ? target_route : route;
+    const normRoute = rawRoute && String(rawRoute).trim() ? String(rawRoute).trim() : null;
+    const normSortOrder = Number.isFinite(Number(sort_order)) ? Number(sort_order) : 0;
+    const normActive = is_active === undefined ? 1 : (is_active ? 1 : 0);
+
+    if (db.isConnected()) {
+      await db.query(
+        'UPDATE banners SET title = ?, subtitle = ?, image_url = ?, module_type = ?, banner_type = ?, placement = ?, target_route = ?, sort_order = ?, is_active = ? WHERE id = ?',
+        [title, subtitle || '', image_url || '', normModule, banner_type || 'home', normPlacement, normRoute, normSortOrder, normActive, id]
+      );
+      const updated = {
+        id: Number(id),
+        title,
+        subtitle: subtitle || '',
+        image_url: image_url || '',
+        module_type: normModule,
+        banner_type: banner_type || 'home',
+        placement: normPlacement,
+        target_route: normRoute,
+        sort_order: normSortOrder,
+        is_active: normActive
+      };
+      const io = req.app.get('io');
+      if (io) io.emit('banner_updated', updated);
+      return res.json({ success: true, message: 'Banner updated successfully!', banner: updated });
+    }
+
+    const b = (db.memoryStore.banners || []).find((item) => item.id == id);
+    if (!b) return res.status(404).json({ success: false, message: 'Banner not found' });
+
+    b.title = title;
+    b.subtitle = subtitle || '';
+    if (image_url !== undefined) b.image_url = image_url;
+    b.module_type = normModule;
+    if (banner_type) b.banner_type = banner_type;
+    b.placement = normPlacement;
+    b.target_route = normRoute;
+    b.sort_order = normSortOrder;
+    b.is_active = normActive;
+
+    const io = req.app.get('io');
+    if (io) io.emit('banner_updated', b);
+
+    res.json({ success: true, message: 'Banner updated successfully!', banner: b });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1225,6 +1324,7 @@ module.exports = {
   createCoupon,
   getAllBanners,
   createBanner,
+  updateBanner,
   toggleBannerStatus,
   deleteBanner,
   sendBroadcastNotification,
