@@ -8,58 +8,79 @@ let socket = null;
 let currentModule = 'dashboard';
 let charts = {};
 let authToken = localStorage.getItem('admin_token') || null;
+let currentAdminUser = null;
+let currentAdminPermissions = [];
 
-// Automatic JWT Authentication for Admin Session
+// P0: No auto-login! Returns stored token if present; cookie is also sent via credentials: 'include'
 async function ensureAdminAuth() {
-  if (authToken) return authToken;
-  try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emailOrPhone: 'admin@quickcommerce.com', password: 'admin123', role: 'admin' })
-    });
-    const data = await res.json();
-    if (data.token) {
-      authToken = data.token;
-      localStorage.setItem('admin_token', authToken);
-      return authToken;
-    }
-  } catch (err) {
-    console.warn('Auto admin login failed:', err.message);
-  }
-  return null;
+  return authToken;
 }
 
-// Unified API caller with automatic token injection
+// Unified API caller with cookie + Bearer token injection and friendly error handling
 async function apiRequest(endpoint, options = {}) {
-  const token = await ensureAdminAuth();
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
   }
-  const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
-  const data = await res.json();
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers,
+    credentials: 'include'
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch (_) {
+    data = {};
+  }
   if (!res.ok) {
     if (res.status === 401) {
       localStorage.removeItem('admin_token');
       authToken = null;
+      if (typeof showAdminLoginScreen === 'function') {
+        showAdminLoginScreen('Your session has expired. Please sign in again.');
+      }
     }
-    throw new Error(data.message || `Request failed with status ${res.status}`);
+    throw new Error(data.message || 'Something went wrong. Please try again.');
   }
   return data;
 }
 
-function logoutAdmin() {
-  if (!confirm('Are you sure you want to log out from Quick Commerce Admin Panel?')) return;
+async function logoutAdmin() {
+  const ok = await xwayuConfirm({
+    title: 'Log Out of Xwayu Admin',
+    message: 'Are you sure you want to end your current administrator session?',
+    confirmText: 'Log Out',
+    danger: false
+  });
+  if (!ok) return;
+
+  try {
+    await fetch(`${API_BASE}/admin/auth/logout`, {
+      method: 'POST',
+      headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {},
+      credentials: 'include'
+    });
+  } catch (_) {}
+
   localStorage.removeItem('admin_token');
   authToken = null;
-  showToast('Admin logged out successfully');
-  setTimeout(() => {
-    window.location.reload();
-  }, 400);
+  currentAdminUser = null;
+  currentAdminPermissions = [];
+  if (socket) {
+    try { socket.disconnect(); } catch (_) {}
+    socket = null;
+  }
+  if (typeof showAdminLoginScreen === 'function') {
+    showAdminLoginScreen('');
+  }
+  if (window.history && window.history.replaceState) {
+    window.history.replaceState(null, '', '/admin');
+  }
+  showToast('Logged out successfully.');
 }
 
 // Default Admin State (Starts clean at zero until live records are created)
@@ -100,9 +121,10 @@ const adminState = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  initSocket();
   setupNavigation();
-  loadModule('dashboard');
+  if (typeof verifyAdminSession === 'function') {
+    verifyAdminSession();
+  }
 });
 
 // Real-time Socket.IO Connection
@@ -681,36 +703,32 @@ function getKPICardsHTML() {
       <div class="kpi-info">
         <p>Total Customers</p>
         <h3>${k.totalCustomers.toLocaleString()}</h3>
-        <span class="growth">↑ 12%</span>
       </div>
-      <div class="kpi-icon-wrap kpi-blue">👥</div>
+      <div class="kpi-icon-wrap kpi-blue"><i data-lucide="users"></i></div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-info">
         <p>Total Vendors</p>
         <h3>${k.totalVendors.toLocaleString()}</h3>
-        <span class="growth">↑ 8%</span>
       </div>
-      <div class="kpi-icon-wrap kpi-green">🏪</div>
+      <div class="kpi-icon-wrap kpi-green"><i data-lucide="store"></i></div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-info">
         <p>Total Delivery Boys</p>
         <h3>${k.totalDeliveryBoys.toLocaleString()}</h3>
-        <span class="growth">↑ 10%</span>
       </div>
-      <div class="kpi-icon-wrap kpi-blue">🛵</div>
+      <div class="kpi-icon-wrap kpi-blue"><i data-lucide="bike"></i></div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-info">
         <p>Total Orders</p>
         <h3>${k.totalOrders.toLocaleString()}</h3>
-        <span class="growth">↑ 15%</span>
       </div>
-      <div class="kpi-icon-wrap kpi-amber">📦</div>
+      <div class="kpi-icon-wrap kpi-amber"><i data-lucide="package"></i></div>
     </div>
 
     <div class="kpi-card">
@@ -828,7 +846,7 @@ async function renderCustomers(container) {
     <div class="card-panel">
       <div class="panel-header">
         <h3>Registered Customers (${customers.length})</h3>
-        <button class="btn-primary" onclick="showToast('Customer accounts register via App / Auth API')">+ Add Customer</button>
+        <button class="btn-primary" onclick="openModal('addCustomerModal')">+ Add Customer</button>
       </div>
       ${renderBulkToolbar('customers', 'customers')}
       <div class="custom-table-wrapper">
@@ -919,7 +937,7 @@ function renderVendorsView(container) {
             Manage multi-category partners across Food, E-Commerce, Service-Based & Grocery with role-wise KYC
           </p>
         </div>
-        <button class="btn-primary" onclick="showToast('Vendor registration link: /api/v1/vendor/auth/register')">+ Invite Vendor</button>
+        <button class="btn-primary" onclick="openModal('inviteVendorModal')">+ Invite Vendor</button>
       </div>
 
       <!-- CATEGORY FILTER TABS -->
@@ -1472,9 +1490,12 @@ async function renderDeliveryBoys(container) {
 
   container.innerHTML = `
     <div class="card-panel">
-      <div class="panel-header">
+      <div class="panel-header" style="flex-wrap:wrap; gap:10px;">
         <h3>Delivery & Ride Fleet (${riders.length})</h3>
-        <button class="btn-primary" onclick="loadModule('delivery-boys')">Refresh Fleet</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-outline" onclick="loadModule('delivery-boys')">Refresh Fleet</button>
+          <button class="btn-primary" onclick="openModal('addRiderModal')">+ Add Rider</button>
+        </div>
       </div>
       ${renderBulkToolbar('delivery_boys', 'delivery-boys')}
       <div class="custom-table-wrapper">
@@ -2911,11 +2932,12 @@ function renderReports(container) {
 
 async function downloadReport(key, format) {
   try {
-    const token = await ensureAdminAuth();
-    const res = await fetch(`${API_BASE}/admin/reports/${key}?format=${format}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
+    const headers = authToken ? { 'Authorization': `Bearer ${authToken}` } : {};
+    const res = await fetch(`${API_BASE}/admin/reports/${key}?format=${format === 'pdf' ? 'json' : format}`, {
+      headers,
+      credentials: 'include'
     });
-    if (!res.ok) throw new Error('Failed to generate report');
+    if (!res.ok) throw new Error('Failed to generate report.');
     if (format === 'csv') {
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -2927,9 +2949,14 @@ async function downloadReport(key, format) {
       a.remove();
       window.URL.revokeObjectURL(url);
       showToast(`Downloaded ${key} CSV report!`);
+    } else if (format === 'pdf' && typeof exportReportToPDF === 'function') {
+      const data = await res.json();
+      exportReportToPDF(key, data);
     } else {
       const data = await res.json();
-      alert(JSON.stringify(data, null, 2));
+      if (typeof showReportPreviewModal === 'function') {
+        showReportPreviewModal(key, data);
+      }
     }
   } catch (err) {
     showToast(`Error: ${err.message}`);
@@ -3196,18 +3223,36 @@ async function saveSettingsAction() {
 }
 
 async function handleResetAllData() {
-  const confirmation = prompt(
-    'WARNING: This will permanently delete ALL vendors, customers, drivers, categories, subcategories, products, orders, banners, coupons, and reviews.\n\nType CLEAR ALL DATA to confirm:'
-  );
-  if (confirmation !== 'CLEAR ALL DATA') {
-    if (confirmation !== null) showToast('Cancelled: confirmation text did not match.');
-    return;
-  }
+  const result = await xwayuConfirm({
+    title: 'Danger Zone: Clear All Operational Data',
+    message: 'This will permanently clear all vendors, customers, riders, categories, products, orders, banners, coupons, and reviews. A JSON backup will be downloaded automatically first.',
+    inputLabel: 'Type DELETE to confirm',
+    expectedInput: 'DELETE',
+    requirePassword: true,
+    confirmText: 'Backup & Clear All Data',
+    danger: true
+  });
+  if (!result || !result.confirmed) return;
 
   try {
+    // Auto-download JSON backup before wiping
+    const bHeaders = authToken ? { 'Authorization': `Bearer ${authToken}` } : {};
+    const bRes = await fetch(`${API_BASE}/admin/backup/download`, { headers: bHeaders, credentials: 'include' });
+    if (bRes.ok) {
+      const blob = await bRes.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `xwayu-pre-reset-backup-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    }
+
     const res = await apiRequest('/admin/reset-all-data', {
       method: 'POST',
-      body: JSON.stringify({ confirmText: 'CLEAR ALL DATA' })
+      body: JSON.stringify({ confirmText: 'DELETE', password: result.password })
     });
     allLoadedCategories = [];
     allLoadedSubcategories = [];
@@ -3754,64 +3799,88 @@ let activeDbTab = 'users';
 let cachedDbData = null;
 
 async function renderDatabaseInspector(container) {
-  container.innerHTML = `<div class="card-panel" style="padding:28px; text-align:center;">Loading live database tables...</div>`;
-  try {
-    const res = await apiRequest('/admin/db-inspector');
-    cachedDbData = res;
-    const counts = res.counts || {};
-    const tables = res.tables || {};
-    const tableKeys = Object.keys(tables);
-    if (!tableKeys.includes(activeDbTab) && tableKeys.length > 0) activeDbTab = tableKeys[0];
-
-    const statusBadge = res.mysql_connected
-      ? `<span class="status-badge badge-active">● MySQL Connected (${res.db_host} / ${res.db_name})</span>`
-      : `<span class="status-badge badge-pending">⚠ In-Memory Store (Set DB_HOST on Render for permanent MySQL persistence across pushes)</span>`;
-
-    const rows = tables[activeDbTab] || [];
-    const cols = rows.length > 0 ? Object.keys(rows[0]) : [];
-
+  if (!cachedDbData) {
     container.innerHTML = `
-      <div class="card-panel">
-        <div class="panel-header" style="flex-wrap:wrap; gap:12px;">
-          <div>
-            <h3 style="margin:0;">Live Database Explorer</h3>
-            <div style="margin-top:6px;">${statusBadge}</div>
-          </div>
-          <button class="btn-primary" onclick="renderDatabaseInspector(document.getElementById('moduleContainer'))">🔄 Refresh DB</button>
+      <div class="card-panel" style="max-width:480px; margin:24px auto; padding:28px;">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <i data-lucide="shield-alert" style="color:#DC2626;"></i>
+          <h3 style="margin:0;">Restricted: Super Admin Database Inspector</h3>
         </div>
-
-        <div class="filter-tabs-row" style="margin-bottom:16px;">
-          ${tableKeys.map(k => `
-            <button class="filter-tab ${activeDbTab === k ? 'active' : ''}" onclick="activeDbTab='${k}'; renderDatabaseInspector(document.getElementById('moduleContainer'))">
-              ${k.toUpperCase()} (${counts[k] ?? 0})
-            </button>
-          `).join('')}
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">
+          Personal data (emails &amp; phone numbers) is masked. Re-enter your Super Admin password to unlock read-only inspection.
+        </p>
+        <div class="form-group">
+          <label>Super Admin Password</label>
+          <input type="password" id="dbInspectorPwd" class="form-control" placeholder="Enter your password" />
         </div>
-
-        <div class="custom-table-wrapper" style="max-height:520px; overflow:auto;">
-          ${rows.length === 0 ? `
-            <div style="padding:32px; text-align:center; color:var(--text-muted);">No records found in <b>${activeDbTab}</b> table yet.</div>
-          ` : `
-            <table class="custom-table">
-              <thead>
-                <tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>
-              </thead>
-              <tbody>
-                ${rows.map(r => `
-                  <tr>${cols.map(c => {
-                    let val = r[c];
-                    if (val !== null && typeof val === 'object') val = JSON.stringify(val);
-                    const str = val === null || val === undefined ? '—' : String(val);
-                    return `<td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${str.replace(/"/g, '&quot;')}">${str.length > 60 ? str.slice(0, 60) + '…' : str}</td>`;
-                  }).join('')}</tr>
-                `).join('')}
-              </tbody>
-            </table>
-          `}
-        </div>
+        <button class="btn-primary" style="width:100%;" onclick="unlockDatabaseInspector()">Unlock Database View</button>
       </div>
     `;
+    if (window.lucide) window.lucide.createIcons();
+    return;
+  }
+
+  const res = cachedDbData.data || cachedDbData;
+  const counts = res.counts || {};
+  const tables = res.tables || {};
+  const tableKeys = Object.keys(tables);
+  if (!tableKeys.includes(activeDbTab) && tableKeys.length > 0) activeDbTab = tableKeys[0];
+
+  const rows = tables[activeDbTab] || [];
+  const cols = rows.length > 0 ? Object.keys(rows[0]) : [];
+
+  container.innerHTML = `
+    <div class="card-panel">
+      <div class="panel-header" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h3 style="margin:0;">Database Inspector (PII Masked)</h3>
+          <div style="margin-top:6px;"><span class="status-badge badge-active">${res.status || 'Masked View'}</span></div>
+        </div>
+        <button class="btn-outline" onclick="cachedDbData=null; renderDatabaseInspector(document.getElementById('moduleContainer'))">Lock View</button>
+      </div>
+
+      <div class="filter-tabs-row" style="margin-bottom:16px;">
+        ${tableKeys.map(k => `
+          <button class="filter-tab ${activeDbTab === k ? 'active' : ''}" onclick="activeDbTab='${k}'; renderDatabaseInspector(document.getElementById('moduleContainer'))">
+            ${k.toUpperCase()} (${counts[k] ?? 0})
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="custom-table-wrapper" style="max-height:520px; overflow:auto;">
+        ${rows.length === 0 ? `
+          <div style="padding:32px; text-align:center; color:var(--text-muted);">No records found in <b>${activeDbTab}</b>.</div>
+        ` : `
+          <table class="custom-table">
+            <thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>${cols.map(c => {
+                  let val = r[c];
+                  if (val !== null && typeof val === 'object') val = JSON.stringify(val);
+                  const str = val === null || val === undefined ? '—' : String(val);
+                  return `<td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${str.replace(/"/g, '&quot;')}">${str.length > 60 ? str.slice(0, 60) + '…' : str}</td>`;
+                }).join('')}</tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+async function unlockDatabaseInspector() {
+  const password = document.getElementById('dbInspectorPwd')?.value || '';
+  if (!password) return showToast('Please enter your Super Admin password.');
+  try {
+    const res = await apiRequest('/admin/db-inspector/unlock', {
+      method: 'POST',
+      body: JSON.stringify({ password })
+    });
+    cachedDbData = res;
+    renderDatabaseInspector(document.getElementById('moduleContainer'));
   } catch (err) {
-    container.innerHTML = `<div class="card-panel" style="padding:24px; color:#DC2626;">Error loading database inspector: ${err.message}</div>`;
+    showToast(err.message);
   }
 }

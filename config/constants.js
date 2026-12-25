@@ -56,7 +56,32 @@ module.exports = {
     VENDOR: 'vendor',
     DELIVERY_BOY: 'delivery_boy',
     ADMIN: 'admin',
-    SUPER_ADMIN: 'super_admin'
+    SUPER_ADMIN: 'super_admin',
+    MANAGER: 'manager',
+    SUPPORT: 'support'
+  },
+
+  ADMIN_PANEL_ROLES: ['super_admin', 'admin', 'manager', 'support'],
+
+  ROLE_PERMISSIONS: {
+    super_admin: ['*'],
+    admin: [
+      'dashboard', 'customers', 'vendors', 'delivery-boys', 'categories',
+      'products', 'orders', 'delivery-management', 'commission', 'payments',
+      'coupons', 'banners', 'hero-videos', 'notifications', 'reports',
+      'reviews', 'cms', 'settings', 'audit-logs', 'refunds', 'support-tickets',
+      'service-zones', 'tax-gst', 'inventory', 'analytics', 'marketing-automation',
+      'backup-restore', 'bulk-import', 'trash'
+    ],
+    manager: [
+      'dashboard', 'customers', 'vendors', 'delivery-boys', 'categories',
+      'products', 'orders', 'delivery-management', 'coupons', 'banners',
+      'hero-videos', 'notifications', 'reports', 'reviews', 'inventory',
+      'analytics', 'refunds', 'support-tickets'
+    ],
+    support: [
+      'dashboard', 'customers', 'orders', 'reviews', 'support-tickets', 'refunds'
+    ]
   },
 
   ORDER_STATUSES: {

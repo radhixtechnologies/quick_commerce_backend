@@ -3,57 +3,138 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xwayu - Quick Commerce Super Admin</title>
+  <title>Xwayu Admin</title>
   <link rel="icon" type="image/png" href="/assets/logo.png?v=2" />
-  
-  <!-- Modern Typography -->
+
+  <!-- Modern Typography (Inter + Plus Jakarta Sans) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
-  <!-- Chart.js & Socket.IO Client -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons, Chart.js, jsPDF & Socket.IO Client -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="/socket.io/socket.io.js"></script>
-  
+
   <!-- Production Admin CSS -->
-  <link rel="stylesheet" href="/admin/css/admin.css" />
+  <link rel="stylesheet" href="/admin/css/admin.css?v=3.0" />
 </head>
 <body>
 
-  <!-- FIXED LEFT NAVIGATION SIDEBAR (Deep Navy #0F2942) -->
+  <!-- P0: MANDATORY ADMIN LOGIN GATE (Visible until authenticated) -->
+  <div id="adminLoginScreen">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/assets/logo.png?v=2" alt="Xwayu Logo" />
+        <div>
+          <h2 style="margin:0; font-size:20px; font-weight:800; color:#0F172A;">Xwayu Admin</h2>
+          <p style="margin:2px 0 0; font-size:12.5px; color:#64748B;">Secure Operations &amp; Platform Control</p>
+        </div>
+      </div>
+
+      <div id="loginErrorBox" class="login-error-box"></div>
+
+      <!-- Standard Login Form -->
+      <form id="adminLoginForm" onsubmit="submitAdminLogin(event)">
+        <div class="form-group">
+          <label for="loginIdentifier">Email or Username <span style="color:#DC2626">*</span></label>
+          <input type="text" id="loginIdentifier" class="form-control" placeholder="admin@quickcommerce.com" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password <span style="color:#DC2626">*</span></label>
+          <div class="password-field-wrap">
+            <input type="password" id="loginPassword" class="form-control" placeholder="Enter your password" autocomplete="current-password" style="padding-right:42px;" required />
+            <button type="button" class="password-toggle-btn" onclick="toggleLoginPassword()" aria-label="Toggle password visibility">
+              <i data-lucide="eye" id="loginEyeIcon"></i>
+            </button>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; font-size:13px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:#334155;">
+            <input type="checkbox" id="loginRememberMe" checked /> Remember Me
+          </label>
+          <button type="button" onclick="showForgotPasswordPanel(true)" style="background:none; border:none; color:#F97316; font-weight:600; cursor:pointer; font-size:13px;">
+            Forgot Password?
+          </button>
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="btn-primary" style="width:100%; font-weight:700; font-size:14.5px; min-height:44px;">
+          <i data-lucide="lock"></i> Sign In to Xwayu Admin
+        </button>
+      </form>
+
+      <!-- 2FA OTP Step -->
+      <form id="admin2FAForm" style="display:none;" onsubmit="submitAdmin2FA(event)">
+        <p style="font-size:13px; color:#475569; margin-bottom:12px;">Enter the 6-digit 2FA verification code sent for your Super Admin account.</p>
+        <div class="form-group">
+          <label for="login2FAInput">6-Digit 2FA Code</label>
+          <input type="text" id="login2FAInput" class="form-control" maxlength="6" placeholder="123456" required />
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">Verify &amp; Continue</button>
+        <button type="button" class="btn-outline" style="width:100%; margin-top:8px;" onclick="resetLoginView()">Back to Login</button>
+      </form>
+
+      <!-- Forgot Password OTP Flow -->
+      <div id="forgotPasswordPanel" style="display:none;">
+        <h4 style="margin:0 0 8px; font-size:16px; color:#0F172A;">Reset Admin Password</h4>
+        <div class="form-group">
+          <label>Administrator Email</label>
+          <input type="email" id="forgotEmailInput" class="form-control" placeholder="admin@quickcommerce.com" />
+        </div>
+        <button type="button" class="btn-primary" style="width:100%; margin-bottom:12px;" onclick="requestPasswordResetOtp()">Send Reset OTP</button>
+        <div id="resetOtpFields" style="display:none;">
+          <div class="form-group">
+            <label>6-Digit OTP</label>
+            <input type="text" id="resetOtpInput" class="form-control" maxlength="6" placeholder="Enter OTP" />
+          </div>
+          <div class="form-group">
+            <label>New Password (min 6 chars)</label>
+            <input type="password" id="resetNewPasswordInput" class="form-control" placeholder="New password" />
+          </div>
+          <button type="button" class="btn-primary" style="width:100%; margin-bottom:8px;" onclick="submitPasswordReset()">Update Password</button>
+        </div>
+        <button type="button" class="btn-outline" style="width:100%;" onclick="showForgotPasswordPanel(false)">Back to Sign In</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATED APP SHELL (Hidden until session verified) -->
+  <div id="adminAppShell" style="display:none; width:100%; min-height:100vh;">
+
+  <!-- FIXED LEFT NAVIGATION SIDEBAR -->
   <aside class="sidebar">
     <div class="sidebar-header" style="display:flex; align-items:center; gap:12px; padding:18px 20px;">
-      <img src="/assets/logo.png?v=2" alt="Xwayu Logo" style="width:44px; height:44px; border-radius:50%; object-fit:contain; background:#FFFFFF; padding:2px; box-shadow:0 2px 10px rgba(0,0,0,0.3); border:2px solid rgba(255,255,255,0.25);" />
+      <img src="/assets/logo.png?v=2" alt="Xwayu Logo" style="width:42px; height:42px; border-radius:12px; object-fit:contain; background:#FFFFFF; padding:2px; box-shadow:0 2px 10px rgba(0,0,0,0.3);" />
       <div>
         <h2 style="line-height:1.1; margin:0; font-size:18px; font-weight:800; letter-spacing:0.3px; color:#FFFFFF;">Xwayu</h2>
-        <span class="role-badge" style="margin-top:2px; display:inline-block;">Super Admin</span>
+        <span class="role-badge" id="sidebarRoleBadge" style="margin-top:2px; display:inline-block;">Admin</span>
       </div>
     </div>
 
     <nav class="sidebar-nav">
-      <div class="nav-section-title">CORE OPERATIONS</div>
-      <a class="nav-item active" data-module="dashboard">
-        <span class="icon">📊</span>
+      <div class="nav-section-title">OVERVIEW</div>
+      <a class="nav-item active" data-module="dashboard" data-perm="dashboard">
+        <span class="icon"><i data-lucide="layout-dashboard"></i></span>
         <span>Dashboard</span>
       </a>
-      <a class="nav-item" data-module="customers">
-        <span class="icon">👥</span>
+
+      <div class="nav-section-title">MANAGEMENT</div>
+      <a class="nav-item" data-module="customers" data-perm="customers">
+        <span class="icon"><i data-lucide="users"></i></span>
         <span>Customers</span>
       </a>
-      <a class="nav-item" data-module="vendors">
-        <span class="icon">🏬</span>
+      <a class="nav-item" data-module="vendors" data-perm="vendors">
+        <span class="icon"><i data-lucide="store"></i></span>
         <span>Vendors</span>
       </a>
-      <a class="nav-item" data-module="delivery-boys">
-        <span class="icon">🛵</span>
-        <span>Delivery Boys</span>
+      <a class="nav-item" data-module="delivery-boys" data-perm="delivery-boys">
+        <span class="icon"><i data-lucide="bike"></i></span>
+        <span>Delivery Riders</span>
       </a>
-
-      <div class="nav-section-title">CATALOG & ORDERS</div>
-      <a class="nav-item nav-has-submenu" data-module="categories" id="categoriesNavToggle" onclick="handleCategoriesNavClick(event)">
-        <span class="icon">🗂️</span>
+      <a class="nav-item nav-has-submenu" data-module="categories" data-perm="categories" id="categoriesNavToggle" onclick="handleCategoriesNavClick(event)">
+        <span class="icon"><i data-lucide="folder-tree"></i></span>
         <span>Categories</span>
-        <span class="nav-arrow" id="categoriesNavArrow">▸</span>
+        <span class="nav-arrow" id="categoriesNavArrow"><i data-lucide="chevron-right"></i></span>
       </a>
       <div class="nav-submenu" id="categoriesSubmenu">
         <a class="nav-subitem active" data-cat-mod="all" onclick="selectCategoryFromSidebar('all')">
@@ -61,133 +142,195 @@
           <span class="sub-count" id="subcatCount-all">0</span>
         </a>
         <a class="nav-subitem" data-cat-mod="food" onclick="selectCategoryFromSidebar('food')">
-          <span>🍔 Food</span>
+          <span>Food</span>
           <span class="sub-count" id="subcatCount-food">0</span>
         </a>
         <a class="nav-subitem" data-cat-mod="ecommerce" onclick="selectCategoryFromSidebar('ecommerce')">
-          <span>🛍️ E-Commerce</span>
+          <span>E-Commerce</span>
           <span class="sub-count" id="subcatCount-ecommerce">0</span>
         </a>
         <a class="nav-subitem" data-cat-mod="services" onclick="selectCategoryFromSidebar('services')">
-          <span>🛠️ Service Based</span>
+          <span>Service Based</span>
           <span class="sub-count" id="subcatCount-services">0</span>
         </a>
         <a class="nav-subitem" data-cat-mod="grocery" onclick="selectCategoryFromSidebar('grocery')">
-          <span>🥦 Grocery</span>
+          <span>Grocery</span>
           <span class="sub-count" id="subcatCount-grocery">0</span>
         </a>
       </div>
-      <a class="nav-item" data-module="products">
-        <span class="icon">📦</span>
+      <a class="nav-item" data-module="products" data-perm="products">
+        <span class="icon"><i data-lucide="package"></i></span>
         <span>Products</span>
       </a>
-      <a class="nav-item" data-module="orders">
-        <span class="icon">🛒</span>
+
+      <div class="nav-section-title">OPERATIONS</div>
+      <a class="nav-item" data-module="orders" data-perm="orders">
+        <span class="icon"><i data-lucide="shopping-bag"></i></span>
         <span>Orders</span>
         <span class="badge" id="adminOrdersBadge">0</span>
       </a>
-      <a class="nav-item" data-module="delivery-management">
-        <span class="icon">📍</span>
-        <span>Delivery & Slabs</span>
+      <a class="nav-item" data-module="refunds" data-perm="refunds">
+        <span class="icon"><i data-lucide="rotate-ccw"></i></span>
+        <span>Refunds &amp; Disputes</span>
       </a>
-      <a class="nav-item" data-module="commission">
-        <span class="icon">💰</span>
+      <a class="nav-item" data-module="support-tickets" data-perm="support-tickets">
+        <span class="icon"><i data-lucide="life-buoy"></i></span>
+        <span>Support Tickets</span>
+      </a>
+      <a class="nav-item" data-module="delivery-management" data-perm="delivery-management">
+        <span class="icon"><i data-lucide="map-pin"></i></span>
+        <span>Delivery &amp; Slabs</span>
+      </a>
+      <a class="nav-item" data-module="service-zones" data-perm="service-zones">
+        <span class="icon"><i data-lucide="globe"></i></span>
+        <span>Zones &amp; Cities</span>
+      </a>
+      <a class="nav-item" data-module="commission" data-perm="commission">
+        <span class="icon"><i data-lucide="percent"></i></span>
         <span>Commission</span>
       </a>
+      <a class="nav-item" data-module="tax-gst" data-perm="tax-gst">
+        <span class="icon"><i data-lucide="receipt"></i></span>
+        <span>Tax &amp; GST</span>
+      </a>
+      <a class="nav-item" data-module="payments" data-perm="payments">
+        <span class="icon"><i data-lucide="credit-card"></i></span>
+        <span>Payment &amp; COD</span>
+      </a>
 
-      <div class="nav-section-title">FINANCE & GROWTH</div>
-      <a class="nav-item" data-module="payments">
-        <span class="icon">💳</span>
-        <span>Payment & COD</span>
+      <div class="nav-section-title">MARKETING</div>
+      <a class="nav-item" data-module="coupons" data-perm="coupons">
+        <span class="icon"><i data-lucide="ticket"></i></span>
+        <span>Offers &amp; Coupons</span>
       </a>
-      <a class="nav-item" data-module="coupons">
-        <span class="icon">🏷️</span>
-        <span>Offers & Coupons</span>
-      </a>
-      <a class="nav-item" data-module="banners">
-        <span class="icon">🖼️</span>
+      <a class="nav-item" data-module="banners" data-perm="banners">
+        <span class="icon"><i data-lucide="image"></i></span>
         <span>Banners</span>
       </a>
-      <a class="nav-item" data-module="hero-videos">
-        <span class="icon">🎬</span>
+      <a class="nav-item" data-module="hero-videos" data-perm="hero-videos">
+        <span class="icon"><i data-lucide="film"></i></span>
         <span>Header Videos</span>
       </a>
-      <a class="nav-item" data-module="notifications">
-        <span class="icon">🔔</span>
+      <a class="nav-item" data-module="notifications" data-perm="notifications">
+        <span class="icon"><i data-lucide="bell"></i></span>
         <span>Notifications</span>
       </a>
-      <a class="nav-item" data-module="reports">
-        <span class="icon">📈</span>
-        <span>Reports (CSV)</span>
+      <a class="nav-item" data-module="reports" data-perm="reports">
+        <span class="icon"><i data-lucide="bar-chart-3"></i></span>
+        <span>Reports</span>
       </a>
-      <a class="nav-item" data-module="database">
-        <span class="icon">🗄️</span>
-        <span>Database</span>
+      <a class="nav-item" data-module="reviews" data-perm="reviews">
+        <span class="icon"><i data-lucide="star"></i></span>
+        <span>Reviews &amp; Ratings</span>
       </a>
-
-      <div class="nav-section-title">SUPPORT & SETTINGS</div>
-      <a class="nav-item" data-module="reviews">
-        <span class="icon">⭐</span>
-        <span>Reviews & Ratings</span>
-      </a>
-      <a class="nav-item" data-module="cms">
-        <span class="icon">📄</span>
+      <a class="nav-item" data-module="cms" data-perm="cms">
+        <span class="icon"><i data-lucide="file-text"></i></span>
         <span>CMS / Pages</span>
       </a>
-      <a class="nav-item" data-module="settings">
-        <span class="icon">⚙️</span>
+
+      <div class="nav-section-title">SYSTEM</div>
+      <a class="nav-item" data-module="audit-logs" data-perm="audit-logs">
+        <span class="icon"><i data-lucide="shield-check"></i></span>
+        <span>Audit Logs</span>
+      </a>
+      <a class="nav-item" data-module="admin-users" data-perm="admin-users">
+        <span class="icon"><i data-lucide="user-cog"></i></span>
+        <span>Admin Users</span>
+      </a>
+      <a class="nav-item" data-module="trash" data-perm="trash">
+        <span class="icon"><i data-lucide="trash-2"></i></span>
+        <span>Trash &amp; Restore</span>
+      </a>
+      <a class="nav-item" data-module="database" data-perm="database">
+        <span class="icon"><i data-lucide="database"></i></span>
+        <span>Database (Locked)</span>
+      </a>
+      <a class="nav-item" data-module="settings" data-perm="settings">
+        <span class="icon"><i data-lucide="settings"></i></span>
         <span>Settings</span>
       </a>
     </nav>
 
     <div class="sidebar-footer">
       <div class="user-mini-card">
-        <div style="width:38px; height:38px; border-radius:50%; background:#0EA5E9; display:flex; align-items:center; justify-content:center; color:white; font-size:18px; font-weight:700;">🛡️</div>
+        <div id="sidebarUserInitials" style="width:38px; height:38px; border-radius:50%; background:#F97316; display:flex; align-items:center; justify-content:center; color:white; font-size:15px; font-weight:700;">SA</div>
         <div class="user-mini-info">
-          <h4>Administrator</h4>
-          <p>Super Admin</p>
+          <h4 id="sidebarUserName">Administrator</h4>
+          <p id="sidebarUserRole">Super Admin</p>
         </div>
       </div>
-      <button class="icon-btn" style="color:white; background:transparent; border:none; cursor:pointer;" title="Logout Admin" onclick="logoutAdmin()">🚪</button>
+      <button class="icon-btn" style="color:white; background:transparent; border:none; cursor:pointer;" title="Logout Admin" onclick="logoutAdmin()">
+        <i data-lucide="log-out"></i>
+      </button>
     </div>
   </aside>
 
   <!-- MOBILE DRAWER BACKDROP -->
   <div class="drawer-backdrop" id="adminDrawerBackdrop" onclick="toggleAdminDrawer(false)"></div>
 
-  <!-- MAIN CANVAS (Off-White #F6F8FA) -->
+  <!-- MAIN CANVAS -->
   <main class="main-content">
-    
+
     <!-- TOP STICKY BAR -->
     <header class="topbar">
       <div class="topbar-left" style="display:flex; align-items:center; gap:12px;">
-        <button class="mobile-menu-btn" onclick="toggleAdminDrawer()" aria-label="Open menu">☰</button>
-        <div>
+        <button class="mobile-menu-btn" onclick="toggleAdminDrawer()" aria-label="Open menu">
+          <i data-lucide="menu"></i>
+        </button>
+        <div style="min-width:0;">
           <h1 id="pageTitle">Dashboard Overview</h1>
-          <p id="pageDesc">Here's what's happening with your platform today!</p>
+          <p id="pageDesc">Live platform operations and analytics</p>
         </div>
       </div>
       <div class="topbar-right">
-        <!-- Live Socket.IO Status -->
+        <button class="global-search-btn" onclick="openGlobalSearchModal()" title="Global Search (Ctrl+K)">
+          <i data-lucide="search"></i>
+          <span class="gs-text">Search...</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+
+        <button class="icon-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <i data-lucide="moon" id="darkModeIcon"></i>
+        </button>
+
         <div class="socket-status-pill" id="socketStatus">
           <span class="socket-dot"></span> Live Sync Active
         </div>
 
-        <button class="icon-btn" title="Notifications" onclick="loadModule('notifications')">
-          🔔
-          <span class="badge-dot"></span>
-        </button>
+        <div class="notif-wrapper">
+          <button class="icon-btn" title="Notifications" onclick="toggleNotificationDropdown(event)" aria-label="Notifications">
+            <i data-lucide="bell"></i>
+            <span class="badge-dot" id="notifBadgeDot" style="display:none;"></span>
+          </button>
+          <div class="notif-dropdown" id="notifDropdown">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid var(--border-color);">
+              <strong style="font-size:13.5px;">Notifications <span id="notifUnreadCount" style="color:#F97316;">(0)</span></strong>
+              <button onclick="markAllNotificationsRead()" style="background:none; border:none; color:#F97316; font-size:12px; font-weight:600; cursor:pointer;">Mark all read</button>
+            </div>
+            <div id="notifDropdownList" style="max-height:280px; overflow-y:auto; padding:8px;"></div>
+            <div style="padding:10px; border-top:1px solid var(--border-color); text-align:center;">
+              <button onclick="toggleNotificationDropdown(null, false); loadModule('notifications');" style="background:none; border:none; color:#F97316; font-size:12.5px; font-weight:600; cursor:pointer;">Open Notification Center</button>
+            </div>
+          </div>
+        </div>
 
         <div style="display:flex; align-items:center; gap:8px;">
-          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" style="width:34px; height:34px; border-radius:50%;" />
-          <span style="font-size:13.5px; font-weight:700; color:var(--navy-dark)">Admin</span>
+          <div id="topbarUserInitials" style="width:34px; height:34px; border-radius:50%; background:#F97316; color:#FFFFFF; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center;">A</div>
+          <span class="admin-name-label" id="topbarUserName" style="font-size:13.5px; font-weight:700; color:var(--navy-dark)">Admin</span>
         </div>
       </div>
     </header>
 
     <!-- DYNAMIC MODULE CONTENT -->
-    <div class="page-container" id="moduleContainer">
-      <!-- Injected by admin-app.js -->
+    <div class="page-container">
+      <div class="breadcrumbs" id="adminBreadcrumbs">
+        <span>Xwayu</span>
+        <span>/</span>
+        <span class="current" id="breadcrumbCurrent">Dashboard</span>
+      </div>
+      <div id="moduleContainer">
+        <!-- Injected by admin-app.js -->
+      </div>
     </div>
 
   </main>
@@ -409,12 +552,9 @@
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="form-group">
-            <label>Vendor</label>
+            <label>Vendor <span style="color:#DC2626">*</span></label>
             <select class="form-control" id="newProductVendor">
-              <option value="1">Spice Hub (Restaurant)</option>
-              <option value="2">Fresh Mart (Grocery)</option>
-              <option value="3">Daily Needs (Local)</option>
-              <option value="4">Sweet Delights (Bakery)</option>
+              <option value="">Loading vendors...</option>
             </select>
           </div>
           <div class="form-group">
@@ -584,8 +724,135 @@
     </div>
   </div>
 
+  <!-- BRANDED CONFIRMATION MODAL (Replaces native alert/confirm/prompt) -->
+  <div class="modal-overlay" id="xwayuConfirmModal" style="z-index:4000;">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="xwayuConfirmTitle">Confirm Action</h3>
+        <button class="modal-close-btn" onclick="resolveXwayuConfirm(false)">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="xwayuConfirmMessage" style="font-size:13.5px; color:var(--text-dark); line-height:1.5; margin-bottom:12px;"></p>
+        <div id="xwayuConfirmInputWrap" style="display:none;">
+          <label id="xwayuConfirmInputLabel" style="font-size:12.5px; font-weight:600; display:block; margin-bottom:6px;"></label>
+          <input type="text" id="xwayuConfirmInput" class="form-control" />
+        </div>
+        <div id="xwayuConfirmPasswordWrap" style="display:none; margin-top:12px;">
+          <label style="font-size:12.5px; font-weight:600; display:block; margin-bottom:6px;">Administrator Password</label>
+          <input type="password" id="xwayuConfirmPassword" class="form-control" placeholder="Re-enter your password" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="resolveXwayuConfirm(false)">Cancel</button>
+        <button class="btn-primary" id="xwayuConfirmOkBtn" onclick="resolveXwayuConfirm(true)">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOBAL SEARCH MODAL (Ctrl+K) -->
+  <div class="modal-overlay" id="globalSearchModal" style="z-index:3500;">
+    <div class="modal-box" style="max-width:600px;">
+      <div class="modal-header">
+        <h3>Global Search</h3>
+        <button class="modal-close-btn" onclick="closeModal('globalSearchModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="globalSearchInput" class="form-control" placeholder="Search orders, customers, vendors, or products..." oninput="runGlobalSearch(this.value)" />
+        <div id="globalSearchResults" style="margin-top:14px; max-height:340px; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD CUSTOMER -->
+  <div class="modal-overlay" id="addCustomerModal">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <h3>Add New Customer</h3>
+        <button class="modal-close-btn" onclick="closeModal('addCustomerModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label>Full Name <span style="color:#DC2626">*</span></label><input type="text" class="form-control" id="custFullName" placeholder="e.g. Rahul Sharma" /></div>
+        <div class="form-group"><label>Phone Number <span style="color:#DC2626">*</span></label><input type="tel" class="form-control" id="custPhone" placeholder="+91 9876543210" /></div>
+        <div class="form-group"><label>Email Address</label><input type="email" class="form-control" id="custEmail" placeholder="rahul@example.com" /></div>
+        <div class="form-group"><label>Delivery Address</label><input type="text" class="form-control" id="custAddress" placeholder="House No, Sector, City" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('addCustomerModal')">Cancel</button>
+        <button class="btn-primary" onclick="submitAddCustomer()">Add Customer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INVITE VENDOR -->
+  <div class="modal-overlay" id="inviteVendorModal">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-header">
+        <h3>Invite New Vendor</h3>
+        <button class="modal-close-btn" onclick="closeModal('inviteVendorModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label>Business Name <span style="color:#DC2626">*</span></label><input type="text" class="form-control" id="invVendorBusiness" placeholder="e.g. Royal Spice Kitchen" /></div>
+        <div class="form-group"><label>Owner Name <span style="color:#DC2626">*</span></label><input type="text" class="form-control" id="invVendorOwner" placeholder="e.g. Amit Verma" /></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group"><label>Phone Number <span style="color:#DC2626">*</span></label><input type="tel" class="form-control" id="invVendorPhone" placeholder="9876543210" /></div>
+          <div class="form-group"><label>Email Address <span style="color:#DC2626">*</span></label><input type="email" class="form-control" id="invVendorEmail" placeholder="owner@store.com" /></div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Business Category</label>
+            <select class="form-control" id="invVendorCategory">
+              <option value="food">Food</option>
+              <option value="grocery">Grocery</option>
+              <option value="ecommerce">E-Commerce</option>
+              <option value="service_based">Service Based</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Commission (%)</label><input type="number" class="form-control" id="invVendorCommission" value="15" min="0" max="100" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('inviteVendorModal')">Cancel</button>
+        <button class="btn-primary" onclick="submitInviteVendor()">Send Invitation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD RIDER -->
+  <div class="modal-overlay" id="addRiderModal">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <h3>Add Delivery Rider</h3>
+        <button class="modal-close-btn" onclick="closeModal('addRiderModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label>Full Name <span style="color:#DC2626">*</span></label><input type="text" class="form-control" id="riderFullName" placeholder="e.g. Suresh Kumar" /></div>
+        <div class="form-group"><label>Phone Number <span style="color:#DC2626">*</span></label><input type="tel" class="form-control" id="riderPhone" placeholder="9876543210" /></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Vehicle Type</label>
+            <select class="form-control" id="riderVehicleType">
+              <option value="bike">Bike</option>
+              <option value="scooter">Scooter</option>
+              <option value="ev">EV</option>
+              <option value="cycle">Cycle</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Vehicle Number <span style="color:#DC2626">*</span></label><input type="text" class="form-control" id="riderVehicleNumber" placeholder="UP16AB1234" /></div>
+        </div>
+        <div class="form-group"><label>City</label><input type="text" class="form-control" id="riderCity" placeholder="Noida" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('addRiderModal')">Cancel</button>
+        <button class="btn-primary" onclick="submitAddRider()">Add Rider</button>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /#adminAppShell -->
+
   <!-- MAIN APP SCRIPT WITH CACHE-BUSTER -->
-  <script src="/admin/js/admin-app.js?v=3.7"></script>
+  <script src="/admin/js/admin-app.js?v=3.8"></script>
+  <script src="/admin/js/admin-enterprise.js?v=1.0"></script>
 
 </body>
 </html>

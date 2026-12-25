@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const reportService = require('../services/reportService');
 const { clearMemoryStore, clearMysqlTables } = require('../utils/clearAllData');
+const { sanitizeErrorMessage, recordAuditLog } = require('../utils/adminHelpers');
 const notificationService = require('../services/notificationService');
 const orderService = require('../services/orderService');
 
@@ -10,11 +11,9 @@ async function getDashboardKPIs(req, res) {
     let kpiData = {};
 
     if (db.isConnected()) {
-      const userCounts = await db.query(
-        "SELECT role, COUNT(*) AS count FROM users GROUP BY role"
-      );
-      const roleMap = {};
-      userCounts.forEach((r) => { roleMap[r.role] = r.count; });
+      const [custRes] = await db.query("SELECT COUNT(*) AS count FROM users WHERE role = 'customer'");
+      const [vendRes] = await db.query('SELECT COUNT(*) AS count FROM vendors');
+      const [riderRes] = await db.query('SELECT COUNT(*) AS count FROM delivery_boys');
 
       let defaultCommRate = 15.0;
       try {
@@ -38,9 +37,9 @@ async function getDashboardKPIs(req, res) {
       const o = orderAgg[0] || {};
 
       kpiData = {
-        totalCustomers: roleMap['customer'] || 0,
-        totalVendors: roleMap['vendor'] || 0,
-        totalDeliveryBoys: roleMap['delivery_boy'] || 0,
+        totalCustomers: custRes?.count || 0,
+        totalVendors: vendRes?.count || 0,
+        totalDeliveryBoys: riderRes?.count || 0,
         totalOrders: o.total_orders || 0,
         pendingOrders: o.pending_orders || 0,
         completedOrders: o.completed_orders || 0,
@@ -714,8 +713,9 @@ async function toggleProductStatus(req, res) {
 async function createProduct(req, res) {
   try {
     const {
-      vendor_id = 1,
+      vendor_id,
       category_id,
+      subcategory_id = null,
       name,
       description,
       price,
@@ -723,45 +723,78 @@ async function createProduct(req, res) {
       stock = 100,
       unit = 'piece',
       food_type = 'veg',
+      image_url = null,
       is_featured = false,
       variations,
       addons
-    } = req.body;
+    } = req.body || {};
 
-    const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Product name is required.' });
+    }
+    if (!price || Number(price) <= 0) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid selling price greater than 0.' });
+    }
+    if (!vendor_id) {
+      return res.status(400).json({ success: false, message: 'Please select a valid vendor.' });
+    }
+    if (!category_id) {
+      return res.status(400).json({ success: false, message: 'Please select a valid category.' });
+    }
+
+    const cleanName = String(name).trim();
+    const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
+    const slug = `${baseSlug}-${Date.now()}`;
 
     if (db.isConnected()) {
+      const [vCheck] = await db.query('SELECT id FROM vendors WHERE id = ?', [vendor_id]);
+      if (!vCheck) {
+        return res.status(400).json({ success: false, message: 'Selected vendor does not exist. Please pick an active vendor.' });
+      }
+      const [cCheck] = await db.query('SELECT id FROM categories WHERE id = ?', [category_id]);
+      if (!cCheck) {
+        return res.status(400).json({ success: false, message: 'Selected category does not exist.' });
+      }
+
       const result = await db.query(
         `INSERT INTO products (
-          vendor_id, category_id, name, slug, description, price, discount_price, stock, unit, food_type, is_featured, variations, addons, approval_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`,
+          vendor_id, category_id, subcategory_id, name, slug, description, price, discount_price, stock, unit, food_type, image_url, is_featured, variations, addons, approval_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`,
         [
-          vendor_id, category_id, name, slug, description || null, price, discount_price || null, stock, unit, food_type,
-          is_featured ? 1 : 0, variations ? JSON.stringify(variations) : null, addons ? JSON.stringify(addons) : null
+          vendor_id, category_id, subcategory_id || null, cleanName, slug, description || null,
+          Number(price), discount_price ? Number(discount_price) : null, Number(stock) || 0, unit, food_type,
+          image_url || null, is_featured ? 1 : 0,
+          variations ? JSON.stringify(variations) : null,
+          addons ? JSON.stringify(addons) : null
         ]
       );
+      await recordAuditLog(req, 'CREATE', 'product', result.insertId, `Created product ${cleanName}`);
       return res.status(201).json({ success: true, message: 'Product added successfully', productId: result.insertId });
     }
 
     const newProd = {
-      id: db.memoryStore.products.length + 1,
-      vendor_id,
-      category_id,
-      name,
+      id: Date.now(),
+      vendor_id: Number(vendor_id),
+      category_id: Number(category_id),
+      subcategory_id: subcategory_id ? Number(subcategory_id) : null,
+      name: cleanName,
+      description: description || '',
       price: parseFloat(price),
       discount_price: discount_price ? parseFloat(discount_price) : null,
-      stock,
+      stock: Number(stock) || 0,
       unit,
       food_type,
+      image_url: image_url || null,
       is_available: 1,
       is_featured: is_featured ? 1 : 0,
       approval_status: 'approved'
     };
-    db.memoryStore.products.push(newProd);
+    db.memoryStore.products.unshift(newProd);
+    await recordAuditLog(req, 'CREATE', 'product', newProd.id, `Created product ${cleanName}`);
 
     res.status(201).json({ success: true, message: 'Product added successfully', product: newProd });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, message: sanitizeErrorMessage(err) });
   }
 }
 
@@ -1335,15 +1368,27 @@ async function bulkDeleteRecords(req, res) {
     if (db.isConnected()) {
       const placeholders = cleanIds.map(() => '?').join(', ');
       try {
+        const whereClause = cfg.extraWhere
+          ? `id IN (${placeholders}) AND ${cfg.extraWhere}`
+          : `id IN (${placeholders})`;
+        // Snapshot deleted records into trash_bin for restore capability
+        try {
+          const toDelete = await db.query(`SELECT * FROM ${cfg.table} WHERE ${whereClause}`, cleanIds);
+          for (const rec of toDelete) {
+            const label = rec.name || rec.business_name || rec.full_name || rec.order_code || rec.title || `${entity} #${rec.id}`;
+            await db.query(
+              'INSERT INTO trash_bin (entity_type, original_id, label, payload_json, deleted_by) VALUES (?, ?, ?, ?, ?)',
+              [cfg.memoryKey, String(rec.id), String(label), JSON.stringify(rec), req.user?.name || 'Admin']
+            );
+          }
+        } catch (_) {}
+
         await db.query('SET FOREIGN_KEY_CHECKS = 0');
         if (entity === 'orders') {
           await db.query(`DELETE FROM order_items WHERE order_id IN (${placeholders})`, cleanIds).catch(() => {});
         } else if (entity === 'categories') {
           await db.query(`DELETE FROM subcategories WHERE category_id IN (${placeholders})`, cleanIds).catch(() => {});
         }
-        const whereClause = cfg.extraWhere
-          ? `id IN (${placeholders}) AND ${cfg.extraWhere}`
-          : `id IN (${placeholders})`;
         const result = await db.query(`DELETE FROM ${cfg.table} WHERE ${whereClause}`, cleanIds);
         deletedCount = result.affectedRows || cleanIds.length;
       } finally {
@@ -1353,9 +1398,23 @@ async function bulkDeleteRecords(req, res) {
       const list = db.memoryStore[cfg.memoryKey] || [];
       const idSet = new Set(cleanIds.map((x) => String(x)));
       const before = list.length;
+      if (!db.memoryStore.trash_bin) db.memoryStore.trash_bin = [];
       db.memoryStore[cfg.memoryKey] = list.filter((item) => {
         if (entity === 'customers' && item.role !== 'customer') return true;
-        return !idSet.has(String(item.id));
+        if (idSet.has(String(item.id))) {
+          const label = item.name || item.business_name || item.full_name || item.order_code || item.title || `${entity} #${item.id}`;
+          db.memoryStore.trash_bin.unshift({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            entity_type: cfg.memoryKey,
+            original_id: String(item.id),
+            label: String(label),
+            payload_json: JSON.stringify(item),
+            deleted_by: req.user?.name || 'Admin',
+            deleted_at: new Date().toISOString()
+          });
+          return false;
+        }
+        return true;
       });
       deletedCount = before - db.memoryStore[cfg.memoryKey].length;
     }
@@ -1365,13 +1424,15 @@ async function bulkDeleteRecords(req, res) {
       if (io) io.emit('banner_updated', { deleted_ids: cleanIds });
     }
 
-  res.json({
+    await recordAuditLog(req, 'BULK_DELETE', entity, cleanIds.join(','), `Moved ${deletedCount} ${entity} item(s) to Trash`);
+
+    res.json({
       success: true,
-      message: `${deletedCount} ${entity.replace('_', ' ')} deleted successfully`,
+      message: `${deletedCount} ${entity.replace('_', ' ')} moved to Trash`,
       deletedCount
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, message: sanitizeErrorMessage(err) });
   }
 }
 
@@ -1398,6 +1459,7 @@ async function createHeroVideo(req, res) {
       title,
       module_type = 'all',
       video_url = '',
+      poster_url = '',
       sort_order = 0,
       is_active = 1
     } = req.body || {};
@@ -1407,24 +1469,32 @@ async function createHeroVideo(req, res) {
     }
 
     const normModule = module_type === 'daily_needs' ? 'grocery' : module_type;
-    const normSort = Number.isFinite(Number(sort_order)) ? Number(sort_order) : 0;
+    let normSort = Number.isFinite(Number(sort_order)) ? Number(sort_order) : 0;
     const normActive = is_active ? 1 : 0;
 
     if (db.isConnected()) {
+      if (normSort <= 0) {
+        const [maxRes] = await db.query('SELECT COALESCE(MAX(sort_order), 0) AS maxSeq FROM hero_videos');
+        normSort = (Number(maxRes?.maxSeq) || 0) + 1;
+      }
       const result = await db.query(
-        'INSERT INTO hero_videos (title, module_type, video_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?)',
-        [title, normModule, video_url, normSort, normActive]
+        'INSERT INTO hero_videos (title, module_type, video_url, poster_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?)',
+        [title, normModule, video_url, poster_url || null, normSort, normActive]
       );
-      const created = { id: result.insertId, title, module_type: normModule, video_url, sort_order: normSort, is_active: normActive };
+      const created = { id: result.insertId, title, module_type: normModule, video_url, poster_url, sort_order: normSort, is_active: normActive };
       return res.status(201).json({ success: true, message: 'Header video added!', video: created });
     }
 
     if (!db.memoryStore.hero_videos) db.memoryStore.hero_videos = [];
+    if (normSort <= 0) {
+      normSort = db.memoryStore.hero_videos.reduce((m, v) => Math.max(m, Number(v.sort_order) || 0), 0) + 1;
+    }
     const newVideo = {
       id: Date.now(),
       title,
       module_type: normModule,
       video_url,
+      poster_url: poster_url || '',
       sort_order: normSort,
       is_active: normActive,
       created_at: new Date().toISOString()
@@ -1432,14 +1502,14 @@ async function createHeroVideo(req, res) {
     db.memoryStore.hero_videos.push(newVideo);
     res.status(201).json({ success: true, message: 'Header video added!', video: newVideo });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, message: sanitizeErrorMessage(err) });
   }
 }
 
 async function updateHeroVideo(req, res) {
   try {
     const { id } = req.params;
-    const { title, module_type = 'all', video_url, sort_order = 0, is_active = 1 } = req.body || {};
+    const { title, module_type = 'all', video_url, poster_url, sort_order = 0, is_active = 1 } = req.body || {};
     if (!title) {
       return res.status(400).json({ success: false, message: 'Video title is required' });
     }
@@ -1449,8 +1519,8 @@ async function updateHeroVideo(req, res) {
 
     if (db.isConnected()) {
       await db.query(
-        'UPDATE hero_videos SET title = ?, module_type = ?, video_url = COALESCE(NULLIF(?, ""), video_url), sort_order = ?, is_active = ? WHERE id = ?',
-        [title, normModule, video_url || '', normSort, normActive, id]
+        'UPDATE hero_videos SET title = ?, module_type = ?, video_url = COALESCE(NULLIF(?, ""), video_url), poster_url = COALESCE(NULLIF(?, ""), poster_url), sort_order = ?, is_active = ? WHERE id = ?',
+        [title, normModule, video_url || '', poster_url || '', normSort, normActive, id]
       );
       return res.json({ success: true, message: 'Header video updated!' });
     }
@@ -1460,11 +1530,12 @@ async function updateHeroVideo(req, res) {
     v.title = title;
     v.module_type = normModule;
     if (video_url) v.video_url = video_url;
+    if (poster_url !== undefined) v.poster_url = poster_url;
     v.sort_order = normSort;
     v.is_active = normActive;
     res.json({ success: true, message: 'Header video updated!', video: v });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, message: sanitizeErrorMessage(err) });
   }
 }
 

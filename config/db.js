@@ -160,18 +160,40 @@ const memoryStore = {
   ],
   hero_videos: [],
   notifications: [],
+  audit_logs: [],
+  trash_bin: [],
+  refund_requests: [],
+  support_tickets: [],
+  service_zones: [
+    { id: 1, name: 'Central City Hub', city: 'Noida', pincodes: '201301,201303,201304', base_delivery_charge: 20, free_above: 299, is_active: 1 },
+    { id: 2, name: 'South Zone Express', city: 'Delhi', pincodes: '110001,110016,110024', base_delivery_charge: 25, free_above: 349, is_active: 1 }
+  ],
+  tax_rules: [
+    { id: 1, category_type: 'food', name: 'Food & Restaurant GST', gst_percentage: 5.0, is_active: 1 },
+    { id: 2, category_type: 'grocery', name: 'Grocery Essentials GST', gst_percentage: 0.0, is_active: 1 },
+    { id: 3, category_type: 'ecommerce', name: 'E-Commerce Standard GST', gst_percentage: 18.0, is_active: 1 },
+    { id: 4, category_type: 'services', name: 'Home Services GST', gst_percentage: 18.0, is_active: 1 }
+  ],
   settings: {
-    app_name: 'Quick Commerce Multi-Vendor',
+    app_name: 'Xwayu',
+    support_phone: '+91 98765 43210',
+    support_email: 'support@xwayu.com',
+    business_address: 'Xwayu HQ, Sector 62, Noida, UP 201301',
     free_delivery_threshold: '299.00',
     default_delivery_charge: '25.00',
     max_delivery_radius_km: '10.00',
     rider_dispatch_countdown_sec: '30',
+    rider_base_earning: '40.00',
+    min_order_amount: '99.00',
+    cancellation_window_min: '5',
     auto_assign_delivery_boy: 'true',
     default_commission_rate: '15.00',
     platform_fee: '5.00',
     tax_percentage: '5.00',
     cod_enabled: 'true',
-    online_payment_enabled: 'true'
+    online_payment_enabled: 'true',
+    maintenance_mode: 'false',
+    two_factor_enabled: 'false'
   }
 };
 
@@ -264,7 +286,51 @@ async function ensureLongTextImageColumns() {
     'ALTER TABLE delivery_boys ADD COLUMN city VARCHAR(80) DEFAULT NULL',
     'ALTER TABLE delivery_boys ADD COLUMN dob VARCHAR(30) DEFAULT NULL',
     'ALTER TABLE delivery_boys ADD COLUMN gender VARCHAR(20) DEFAULT NULL',
-    'ALTER TABLE delivery_boys ADD COLUMN emergency_contact VARCHAR(30) DEFAULT NULL'
+    'ALTER TABLE delivery_boys ADD COLUMN emergency_contact VARCHAR(30) DEFAULT NULL',
+    "ALTER TABLE users MODIFY COLUMN role VARCHAR(40) NOT NULL DEFAULT 'customer'",
+    'ALTER TABLE hero_videos ADD COLUMN poster_url LONGTEXT DEFAULT NULL',
+    `CREATE TABLE IF NOT EXISTS audit_logs (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      admin_id INT UNSIGNED NULL,
+      admin_name VARCHAR(120) DEFAULT 'System',
+      admin_role VARCHAR(40) DEFAULT 'system',
+      action VARCHAR(80) NOT NULL,
+      entity_type VARCHAR(80) NOT NULL,
+      entity_id VARCHAR(80) NULL,
+      details TEXT NULL,
+      ip_address VARCHAR(80) NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS trash_bin (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      entity_type VARCHAR(60) NOT NULL,
+      original_id VARCHAR(60) NOT NULL,
+      label VARCHAR(200) NOT NULL,
+      payload_json LONGTEXT NOT NULL,
+      deleted_by VARCHAR(120) DEFAULT 'Admin',
+      deleted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS tax_rules (
+      id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      category_type VARCHAR(40) NOT NULL,
+      name VARCHAR(120) NOT NULL,
+      gst_percentage DECIMAL(5,2) NOT NULL DEFAULT 5.00,
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS refund_requests (
+      id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      order_id INT UNSIGNED NULL,
+      order_code VARCHAR(60) NULL,
+      customer_name VARCHAR(120) NULL,
+      amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+      reason TEXT NULL,
+      status VARCHAR(30) NOT NULL DEFAULT 'pending',
+      gateway_ref VARCHAR(120) NULL,
+      admin_note TEXT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NULL DEFAULT NULL
+    ) ENGINE=InnoDB`
   ];
   for (const sql of alters) {
     try {
