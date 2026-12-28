@@ -1279,8 +1279,39 @@ function applySectionFilters() {
   const searchVal = (document.getElementById('secFilterSearch')?.value || '').trim().toLowerCase();
   const selects = Array.from(document.querySelectorAll('.sec-filter-select'));
   const activeSelects = selects.map((s) => s.value.trim().toLowerCase()).filter(Boolean);
+  const sortVal = document.getElementById('secSortSelect')?.value || '';
 
   const items = getFilterableItems(container, currentModule);
+
+  // Sort table rows if a Sort By option is chosen
+  if (sortVal && items.length && items[0].tagName === 'TR' && items[0].parentElement) {
+    const tbody = items[0].parentElement;
+    const sorted = [...items].sort((a, b) => {
+      if (currentModule === 'products') {
+        const getCell = (tr, idx) => (tr.querySelectorAll('td')[idx]?.textContent || '').trim();
+        const num = (s) => parseFloat(s.replace(/[^0-9.-]/g, '')) || 0;
+        if (sortVal === 'name_asc') return getCell(a, 2).localeCompare(getCell(b, 2));
+        if (sortVal === 'name_desc') return getCell(b, 2).localeCompare(getCell(a, 2));
+        if (sortVal === 'price_asc') return num(getCell(a, 5)) - num(getCell(b, 5));
+        if (sortVal === 'price_desc') return num(getCell(b, 5)) - num(getCell(a, 5));
+        if (sortVal === 'stock_asc') return num(getCell(a, 6)) - num(getCell(b, 6));
+        if (sortVal === 'stock_desc') return num(getCell(b, 6)) - num(getCell(a, 6));
+      } else {
+        const ta = (a.textContent || '').trim();
+        const tb = (b.textContent || '').trim();
+        if (sortVal === 'name_asc') return ta.localeCompare(tb);
+        if (sortVal === 'name_desc') return tb.localeCompare(ta);
+      }
+      return 0;
+    });
+    isMutatingEnterpriseUI = true;
+    try {
+      sorted.forEach((tr) => tbody.appendChild(tr));
+    } finally {
+      isMutatingEnterpriseUI = false;
+    }
+  }
+
   let visible = 0;
 
   items.forEach((el) => {
@@ -1311,7 +1342,24 @@ function resetSectionFilters() {
   const searchEl = document.getElementById('secFilterSearch');
   if (searchEl) searchEl.value = '';
   document.querySelectorAll('.sec-filter-select').forEach((s) => (s.value = ''));
+  const sortEl = document.getElementById('secSortSelect');
+  if (sortEl) sortEl.value = '';
   applySectionFilters();
+}
+
+function getDynamicSectionFilters(mod) {
+  const base = [...(SECTION_FILTER_CONFIG[mod] || [])];
+  if (mod === 'products' && Array.isArray(window._loadedProducts)) {
+    const cats = [...new Set(window._loadedProducts.map((p) => (p.category_name || p.category || '').trim()).filter(Boolean))].sort();
+    if (cats.length) {
+      base.unshift({
+        id: 'category',
+        label: 'Category',
+        options: [['', 'All Categories'], ...cats.map((c) => [c.toLowerCase(), c])]
+      });
+    }
+  }
+  return base;
 }
 
 function injectSectionFilterBar(forceRefresh = false) {
@@ -1328,7 +1376,24 @@ function injectSectionFilterBar(forceRefresh = false) {
   }
   if (existing) existing.remove();
 
-  const filters = SECTION_FILTER_CONFIG[currentModule] || [];
+  const filters = getDynamicSectionFilters(currentModule);
+  const sortOptions =
+    currentModule === 'products'
+      ? [
+          ['', 'Sort By: Default'],
+          ['name_asc', 'Name (A - Z)'],
+          ['name_desc', 'Name (Z - A)'],
+          ['price_asc', 'Price: Low to High'],
+          ['price_desc', 'Price: High to Low'],
+          ['stock_asc', 'Stock: Low to High'],
+          ['stock_desc', 'Stock: High to Low']
+        ]
+      : [
+          ['', 'Sort By: Default'],
+          ['name_asc', 'Name (A - Z)'],
+          ['name_desc', 'Name (Z - A)']
+        ];
+
   const bar = document.createElement('div');
   bar.className = 'section-filter-bar';
   bar.style.cssText =
@@ -1346,6 +1411,9 @@ function injectSectionFilterBar(forceRefresh = false) {
       </select>`
       )
       .join('')}
+    <select id="secSortSelect" class="form-control" onchange="applySectionFilters()" style="width:auto; min-width:155px; min-height:38px;">
+      ${sortOptions.map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}
+    </select>
     <span id="secFilterCount" style="font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;"></span>
     <button type="button" class="btn-outline" onclick="resetSectionFilters()" style="min-height:38px; padding:6px 12px; font-size:12px;">Reset</button>
   `;
