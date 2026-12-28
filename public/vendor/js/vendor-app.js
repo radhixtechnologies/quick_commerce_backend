@@ -564,6 +564,10 @@ async function saveVendorProfileToBackend() {
       pendingVendorLogoBase64 = '';
       pendingVendorCoverBase64 = '';
       showToastNotification('✅ Profile & Store Logo saved! Live on Customer App.');
+      setTimeout(() => {
+        const backTab = (window._lastVendorTab && window._lastVendorTab !== 'profile') ? window._lastVendorTab : 'dashboard';
+        switchTab(backTab);
+      }, 600);
     } else {
       alert(data.message || 'Could not save profile');
     }
@@ -640,6 +644,10 @@ window.toggleVendorDrawer = function(forceOpen) {
 };
 
 function switchTab(tabName) {
+  const currentActive = document.querySelector('.nav-link.active')?.getAttribute('data-tab');
+  if (currentActive && currentActive !== tabName) {
+    window._lastVendorTab = currentActive;
+  }
   if (window.innerWidth <= 960) {
     window.toggleVendorDrawer(false);
   }
