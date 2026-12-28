@@ -512,17 +512,25 @@
 
       <!-- TAB: CONTACT US / SUPPORT TICKETS -->
       <div class="tab-pane" id="tab-contact-support" style="display:none;">
-        <div class="card" style="padding:22px; margin-bottom:20px;">
-          <h3 style="margin:0 0 6px;">Contact Xwayu Support &amp; Raise a Ticket</h3>
-          <p style="margin:0 0 16px; font-size:13px; color:#64748B;">Need help with payouts, orders, KYC, or catalog? Submit a support ticket and our admin team will respond.</p>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;">
+        <div class="card" style="padding:24px; margin-bottom:20px; border-radius:16px; border:1px solid #E2E8F0; background:#FFFFFF;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid #F1F5F9;">
             <div>
-              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Subject *</label>
-              <input type="text" id="vendorTicketSubject" class="form-control" placeholder="e.g. Payout settlement delay" />
+              <h3 style="margin:0 0 4px; font-size:18px; font-weight:800; color:#0F172A;">Contact Xwayu Partner Support</h3>
+              <p style="margin:0; font-size:13px; color:#64748B;">Raise a support ticket for payouts, orders, KYC, or catalog help. Our team typically responds within 2 hours.</p>
+            </div>
+            <span style="padding:6px 12px; border-radius:20px; background:#FFF7ED; color:#EA580C; font-size:12px; font-weight:700; border:1px solid #FED7AA;">24x7 Partner Desk</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px;">
+            <div>
+              <label style="font-size:12.5px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Subject <span style="color:#DC2626">*</span></label>
+              <input type="text" id="vendorTicketSubject" placeholder="e.g. Payout settlement delay"
+                     style="width:100%; padding:11px 14px; border:1px solid #CBD5E1; border-radius:10px; font-size:13.5px; background:#F8FAFC; outline:none; box-sizing:border-box;" />
             </div>
             <div>
-              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Category</label>
-              <select id="vendorTicketCategory" class="form-control">
+              <label style="font-size:12.5px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Category</label>
+              <select id="vendorTicketCategory"
+                      style="width:100%; padding:11px 14px; border:1px solid #CBD5E1; border-radius:10px; font-size:13.5px; background:#F8FAFC; outline:none; box-sizing:border-box;">
                 <option value="Payout & Settlement">Payout &amp; Settlement</option>
                 <option value="Order Issue">Order Issue</option>
                 <option value="KYC & Account">KYC &amp; Account</option>
@@ -531,31 +539,42 @@
               </select>
             </div>
             <div>
-              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Priority</label>
-              <select id="vendorTicketPriority" class="form-control">
+              <label style="font-size:12.5px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Priority</label>
+              <select id="vendorTicketPriority"
+                      style="width:100%; padding:11px 14px; border:1px solid #CBD5E1; border-radius:10px; font-size:13.5px; background:#F8FAFC; outline:none; box-sizing:border-box;">
                 <option value="medium">Medium</option>
-                <option value="high">High</option>
+                <option value="high">High (Urgent)</option>
                 <option value="low">Low</option>
               </select>
             </div>
           </div>
-          <div style="margin-bottom:12px;">
-            <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Message / Details *</label>
-            <textarea id="vendorTicketMessage" class="form-control" rows="3" placeholder="Describe your issue in detail..."></textarea>
+
+          <div style="margin-bottom:18px;">
+            <label style="font-size:12.5px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Message / Issue Details <span style="color:#DC2626">*</span></label>
+            <textarea id="vendorTicketMessage" rows="4" placeholder="Describe your issue clearly (include Order ID or Settlement date if applicable)..."
+                      style="width:100%; padding:12px 14px; border:1px solid #CBD5E1; border-radius:10px; font-size:13.5px; background:#F8FAFC; outline:none; resize:vertical; font-family:inherit; box-sizing:border-box;"></textarea>
           </div>
-          <button type="button" class="btn btn-primary" onclick="submitVendorSupportTicket()">Submit Support Ticket</button>
+
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="button" class="btn-primary" style="padding:11px 22px; border-radius:10px; font-size:13.5px; font-weight:700;" onclick="submitVendorSupportTicket()">
+              Submit Support Ticket
+            </button>
+          </div>
         </div>
 
-        <div class="card" style="padding:22px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="margin:0;">My Support Tickets</h3>
-            <button type="button" class="btn btn-outline" onclick="fetchVendorSupportTickets()">Refresh</button>
+        <div class="card" style="padding:24px; border-radius:16px; border:1px solid #E2E8F0; background:#FFFFFF;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div>
+              <h3 style="margin:0; font-size:17px; font-weight:800; color:#0F172A;">My Support Tickets</h3>
+              <p style="margin:2px 0 0; font-size:12px; color:#64748B;">Track ticket status and responses from the Xwayu Admin team</p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" onclick="fetchVendorSupportTickets()">Refresh</button>
           </div>
-          <div style="overflow-x:auto;">
-            <table class="table" style="width:100%;">
+          <div class="table-container">
+            <table class="custom-table">
               <thead><tr><th>Ticket #</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Admin Reply</th></tr></thead>
               <tbody id="vendorTicketsTableBody">
-                <tr><td colspan="6" style="text-align:center; padding:18px; color:#64748B;">No tickets raised yet.</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">No tickets raised yet.</td></tr>
               </tbody>
             </table>
           </div>
