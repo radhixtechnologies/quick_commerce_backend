@@ -662,6 +662,15 @@ function switchTab(tabName) {
   if (tabName === 'contact-support' && typeof fetchVendorSupportTickets === 'function') {
     fetchVendorSupportTickets();
   }
+  if (tabName === 'categories' && typeof fetchVendorCategoriesTab === 'function') {
+    fetchVendorCategoriesTab();
+  }
+  if (tabName === 'offers' && typeof fetchVendorOffersTab === 'function') {
+    fetchVendorOffersTab();
+  }
+  if (tabName === 'reviews' && typeof fetchVendorReviewsTab === 'function') {
+    fetchVendorReviewsTab();
+  }
   if (typeof injectVendorSectionKPIs === 'function') {
     injectVendorSectionKPIs(tabName);
   }
@@ -1612,12 +1621,7 @@ function buildVendorSectionCards(tabName, pane) {
       ];
     }
     case 'profile':
-      return [
-        { label: 'Store Status', value: v.is_open ? 'OPEN' : 'CLOSED', icon: '🏪', bg: '#F0FDF4', color: '#16A34A' },
-        { label: 'KYC Approval', value: (v.approval_status || 'approved').toUpperCase(), icon: '🛡️', bg: '#EFF6FF', color: '#2563EB' },
-        { label: 'Commission Rate', value: `${v.commission_rate || 15}%`, icon: '💰', bg: '#FFFBEB', color: '#D97706' },
-        { label: 'Store Rating', value: `⭐ ${v.rating || 4.8}`, icon: '⭐', bg: '#F5F3FF', color: '#7C3AED' }
-      ];
+      return null;
     case 'earnings':
       return [
         { label: 'Commission Rate', value: `${v.commission_rate || 15}%`, icon: '📊', bg: '#EFF6FF', color: '#2563EB' },
@@ -1656,7 +1660,7 @@ function buildVendorSectionCards(tabName, pane) {
 }
 
 function injectVendorSectionKPIs(tabName) {
-  if (!tabName || tabName === 'dashboard') return;
+  if (!tabName || tabName === 'dashboard' || tabName === 'profile') return;
   const pane = document.getElementById(`tab-${tabName}`);
   if (!pane) return;
 
@@ -1691,3 +1695,178 @@ fetchVendorSupportTickets = async function () {
   await _origFetchVendorTickets();
   injectVendorSectionKPIs('contact-support');
 };
+
+// ==========================================================================
+// LOTTIE EMPTY STATE & CATEGORIES / OFFERS / REVIEWS / AI CHATBOT TABS
+// ==========================================================================
+function renderLottieEmptyState(title, subtitle) {
+  return `
+    <div style="text-align:center; padding:32px 16px; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:14px;">
+      <lottie-player src="https://assets9.lottiefiles.com/packages/lf20_hl5n0bwb.json" background="transparent" speed="1" style="width:160px; height:160px; margin:0 auto;" loop autoplay></lottie-player>
+      <h4 style="margin:6px 0 4px; font-size:16px; font-weight:800; color:#0F172A;">${title}</h4>
+      <p style="margin:0; font-size:13px; color:#64748B;">${subtitle}</p>
+    </div>
+  `;
+}
+
+async function fetchVendorCategoriesTab() {
+  const box = document.getElementById('vendorCategoriesContent');
+  if (!box) return;
+  box.innerHTML = '<div style="padding:24px; text-align:center; color:#64748B;">Loading categories...</div>';
+  try {
+    const mod = (currentVendor?.vendor_category || currentCategory || 'food').toLowerCase();
+    const res = await fetch(`${API_BASE}/vendor/categories?module_type=${encodeURIComponent(mod)}`, {
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    const cats = data.categories || [];
+    if (!cats.length) {
+      box.innerHTML = renderLottieEmptyState('No Categories Found', 'Admin has not added categories for your vertical yet.');
+    } else {
+      box.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px;">
+          ${cats.map((c) => `
+            <div class="category-card" style="padding:16px; border:1px solid #E2E8F0; border-radius:12px; background:#FFFFFF; display:flex; align-items:center; gap:12px;">
+              <div style="width:44px; height:44px; border-radius:10px; background:#FFF7ED; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0;">
+                ${c.image_url ? `<img src="${c.image_url}" style="width:44px; height:44px; object-fit:cover; border-radius:10px;" />` : (c.icon_url || '📁')}
+              </div>
+              <div>
+                <div style="font-weight:700; font-size:14px; color:#0F172A;">${c.name}</div>
+                <div style="font-size:11.5px; color:#64748B; text-transform:capitalize;">${c.module_type || mod}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    injectVendorSectionKPIs('categories');
+  } catch (err) {
+    box.innerHTML = renderLottieEmptyState('No Categories Available', 'Unable to load categories right now.');
+  }
+}
+
+async function fetchVendorOffersTab() {
+  const box = document.getElementById('vendorOffersContent');
+  if (!box) return;
+  box.innerHTML = '<div style="padding:24px; text-align:center; color:#64748B;">Loading offers...</div>';
+  try {
+    const res = await fetch(`${API_BASE}/catalog/coupons`, { headers: getAuthHeaders() });
+    const data = res.ok ? await res.json() : { coupons: [] };
+    const coupons = data.coupons || [];
+    if (!coupons.length) {
+      box.innerHTML = renderLottieEmptyState('No Active Offers & Discounts', 'No promotional coupons are active for your store right now.');
+    } else {
+      box.innerHTML = `
+        <div class="table-container">
+          <table class="custom-table">
+            <thead><tr><th>Code</th><th>Title</th><th>Discount</th><th>Min Order</th><th>Status</th></tr></thead>
+            <tbody>
+              ${coupons.map((c) => `
+                <tr>
+                  <td><b>${c.code}</b></td>
+                  <td>${c.title || 'Promo Offer'}</td>
+                  <td>${c.discount_type === 'percentage' ? `${c.discount_value}%` : `₹${c.discount_value}`}</td>
+                  <td>₹${c.min_order_amount || 0}</td>
+                  <td><span style="padding:3px 8px; border-radius:10px; font-size:11px; font-weight:700; background:${c.is_active ? '#DCFCE7' : '#FEF3C7'}; color:${c.is_active ? '#15803D' : '#B45309'};">${c.is_active ? 'ACTIVE' : 'PAUSED'}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    injectVendorSectionKPIs('offers');
+  } catch (err) {
+    box.innerHTML = renderLottieEmptyState('No Active Offers & Discounts', 'No promotional coupons are active right now.');
+  }
+}
+
+async function fetchVendorReviewsTab() {
+  const box = document.getElementById('vendorReviewsContent');
+  if (!box) return;
+  box.innerHTML = '<div style="padding:24px; text-align:center; color:#64748B;">Loading reviews...</div>';
+  try {
+    const res = await fetch(`${API_BASE}/vendor/reviews?vendor_id=${encodeURIComponent(currentVendorId || '')}`, {
+      headers: getAuthHeaders()
+    });
+    const data = res.ok ? await res.json() : { reviews: [] };
+    const reviews = data.reviews || [];
+    if (!reviews.length) {
+      box.innerHTML = renderLottieEmptyState('No Customer Reviews Yet', 'Customer ratings and feedback will appear here once orders are reviewed.');
+    } else {
+      box.innerHTML = `
+        <div class="table-container">
+          <table class="custom-table">
+            <thead><tr><th>Customer</th><th>Rating</th><th>Review</th><th>Date</th></tr></thead>
+            <tbody>
+              ${reviews.map((r) => `
+                <tr>
+                  <td><b>${r.customer_name || 'Customer'}</b></td>
+                  <td>⭐ ${r.rating || 5}</td>
+                  <td>${r.comment || '—'}</td>
+                  <td>${r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    injectVendorSectionKPIs('reviews');
+  } catch (err) {
+    box.innerHTML = renderLottieEmptyState('No Customer Reviews Yet', 'Customer ratings and feedback will appear here once orders are reviewed.');
+  }
+}
+
+function sendTabQuickAiQuery(text) {
+  const inp = document.getElementById('vendorTabAiInput');
+  if (inp) inp.value = text;
+  sendTabAiMessage();
+}
+
+async function sendTabAiMessage() {
+  const input = document.getElementById('vendorTabAiInput');
+  const history = document.getElementById('vendorTabAiHistory');
+  const text = input?.value.trim();
+  if (!text || !history) return;
+
+  history.innerHTML += `
+    <div style="align-self:flex-end; background:var(--primary-orange); color:white; padding:10px 14px; border-radius:12px; font-size:13.5px; max-width:80%;">
+      ${text}
+    </div>
+  `;
+  input.value = '';
+  history.scrollTop = history.scrollHeight;
+
+  const lid = 'tab-ai-' + Date.now();
+  history.innerHTML += `
+    <div id="${lid}" style="align-self:flex-start; background:#FFFFFF; color:#64748B; padding:10px 14px; border-radius:12px; font-size:12.5px; border:1px solid #E2E8F0; font-style:italic;">
+      ✨ Xwayu AI is typing...
+    </div>
+  `;
+  history.scrollTop = history.scrollHeight;
+
+  try {
+    const res = await fetch(`${API_BASE}/ai/support/workflow-chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, category: currentVendor?.vendor_category || currentCategory || 'food' })
+    });
+    const data = await res.json();
+    const reply = data.reply || 'Main aapki store workflow mein madad karne ke liye ready hoon!';
+    document.getElementById(lid)?.remove();
+    history.innerHTML += `
+      <div style="align-self:flex-start; background:#FFFFFF; color:#0F172A; padding:12px 16px; border-radius:12px; font-size:13.5px; border:1px solid #E2E8F0; max-width:82%; line-height:1.45;">
+        ${String(reply).replace(/\n/g, '<br>')}
+      </div>
+    `;
+  } catch (err) {
+    document.getElementById(lid)?.remove();
+    history.innerHTML += `
+      <div style="align-self:flex-start; background:#FEF2F2; color:#B91C1C; padding:10px 14px; border-radius:12px; font-size:13px;">
+        Unable to reach AI assistant right now. Please try again.
+      </div>
+    `;
+  }
+  history.scrollTop = history.scrollHeight;
+}
