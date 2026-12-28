@@ -912,3 +912,285 @@ window.openModal = async function (modalId) {
     }
   }
 };
+
+// -----------------------------------------------------------------------------
+// 7. PER-SECTION OVERVIEW KPI CARDS (Every section gets its own 4-card Overview)
+// -----------------------------------------------------------------------------
+function countDomRows(container, predicateFn) {
+  const rows = Array.from(container.querySelectorAll('tbody tr')).filter(
+    (tr) => !tr.textContent.includes('No ') && tr.querySelectorAll('td').length > 1
+  );
+  if (!predicateFn) return rows.length;
+  return rows.filter(predicateFn).length;
+}
+
+function buildSectionKPICards(mod, container) {
+  const txt = (el) => (el ? el.textContent.toLowerCase() : '');
+  const k = adminState?.kpis || {};
+
+  switch (mod) {
+    case 'customers': {
+      const total = countDomRows(container);
+      const active = countDomRows(container, (r) => txt(r).includes('active') && !txt(r).includes('inactive'));
+      const blocked = countDomRows(container, (r) => txt(r).includes('blocked') || txt(r).includes('inactive'));
+      const withPhone = countDomRows(container, (r) => /\d{7,}/.test(r.textContent));
+      return [
+        { label: 'Total Customers', value: total, icon: 'users', color: 'kpi-blue' },
+        { label: 'Active Customers', value: active, icon: 'user-check', color: 'kpi-green' },
+        { label: 'Blocked / Inactive', value: blocked, icon: 'user-x', color: 'kpi-red' },
+        { label: 'Verified Phone', value: withPhone, icon: 'phone', color: 'kpi-purple' }
+      ];
+    }
+    case 'vendors': {
+      const list = Array.isArray(allLoadedVendors) ? allLoadedVendors : [];
+      const total = list.length || countDomRows(container);
+      const approved = list.length ? list.filter((v) => v.approval_status === 'approved').length : countDomRows(container, (r) => txt(r).includes('approved'));
+      const pending = list.length ? list.filter((v) => v.approval_status === 'pending').length : countDomRows(container, (r) => txt(r).includes('pending'));
+      const suspended = list.length ? list.filter((v) => ['rejected', 'suspended'].includes(v.approval_status)).length : 0;
+      return [
+        { label: 'Total Vendors', value: total, icon: 'store', color: 'kpi-blue' },
+        { label: 'Approved Partners', value: approved, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Pending KYC', value: pending, icon: 'clock', color: 'kpi-amber' },
+        { label: 'Rejected / Suspended', value: suspended, icon: 'shield-alert', color: 'kpi-red' }
+      ];
+    }
+    case 'delivery-boys': {
+      const list = Array.isArray(window._loadedDeliveryBoys) ? window._loadedDeliveryBoys : [];
+      const total = list.length || countDomRows(container);
+      const online = list.filter((d) => Number(d.is_online) === 1).length;
+      const approved = list.filter((d) => d.approval_status === 'approved').length;
+      const pending = list.filter((d) => d.approval_status === 'pending').length;
+      return [
+        { label: 'Total Riders', value: total, icon: 'bike', color: 'kpi-blue' },
+        { label: 'Online Now', value: online, icon: 'radio', color: 'kpi-green' },
+        { label: 'Approved Fleet', value: approved, icon: 'badge-check', color: 'kpi-teal' },
+        { label: 'Pending KYC', value: pending, icon: 'clock', color: 'kpi-amber' }
+      ];
+    }
+    case 'categories': {
+      const cats = Array.isArray(allLoadedCategories) ? allLoadedCategories : [];
+      const subs = Array.isArray(allLoadedSubcategories) ? allLoadedSubcategories : [];
+      const active = cats.filter((c) => Number(c.is_active) === 1).length;
+      const verticals = new Set(cats.map((c) => c.module_type).filter(Boolean)).size;
+      return [
+        { label: 'Total Categories', value: cats.length, icon: 'folder-tree', color: 'kpi-blue' },
+        { label: 'Active Categories', value: active, icon: 'check-circle', color: 'kpi-green' },
+        { label: 'Subcategories', value: subs.length, icon: 'layers', color: 'kpi-purple' },
+        { label: 'Active Verticals', value: verticals, icon: 'grid', color: 'kpi-amber' }
+      ];
+    }
+    case 'products': {
+      const total = countDomRows(container);
+      const approved = countDomRows(container, (r) => txt(r).includes('approved'));
+      const veg = countDomRows(container, (r) => txt(r).includes('veg') && !txt(r).includes('non-veg'));
+      const lowStock = countDomRows(container, (r) => {
+        const tds = r.querySelectorAll('td');
+        const stock = tds[6] ? parseInt(tds[6].textContent, 10) : 99;
+        return Number.isFinite(stock) && stock <= 10;
+      });
+      return [
+        { label: 'Total Products', value: total, icon: 'package', color: 'kpi-blue' },
+        { label: 'Approved Catalog', value: approved, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Low Stock (<=10)', value: lowStock, icon: 'alert-triangle', color: 'kpi-amber' },
+        { label: 'Veg Items', value: veg, icon: 'leaf', color: 'kpi-teal' }
+      ];
+    }
+    case 'orders': {
+      const total = countDomRows(container);
+      const pending = countDomRows(container, (r) => /placed|accepted|preparing|ready/.test(txt(r)));
+      const delivered = countDomRows(container, (r) => txt(r).includes('delivered'));
+      const cancelled = countDomRows(container, (r) => txt(r).includes('cancelled'));
+      return [
+        { label: 'Total Orders', value: total || k.totalOrders || 0, icon: 'shopping-bag', color: 'kpi-blue' },
+        { label: 'Pending / Active', value: pending || k.pendingOrders || 0, icon: 'clock', color: 'kpi-amber' },
+        { label: 'Delivered', value: delivered || k.completedOrders || 0, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Cancelled', value: cancelled || k.cancelledOrders || 0, icon: 'x-circle', color: 'kpi-red' }
+      ];
+    }
+    case 'refunds': {
+      const total = countDomRows(container);
+      const pending = countDomRows(container, (r) => txt(r).includes('pending'));
+      const approved = countDomRows(container, (r) => txt(r).includes('approved') || txt(r).includes('processed'));
+      const rejected = countDomRows(container, (r) => txt(r).includes('rejected'));
+      return [
+        { label: 'Total Requests', value: total, icon: 'rotate-ccw', color: 'kpi-blue' },
+        { label: 'Pending Review', value: pending, icon: 'clock', color: 'kpi-amber' },
+        { label: 'Approved', value: approved, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Rejected', value: rejected, icon: 'x-circle', color: 'kpi-red' }
+      ];
+    }
+    case 'support-tickets': {
+      const total = countDomRows(container);
+      const open = countDomRows(container, (r) => txt(r).includes('open'));
+      const resolved = countDomRows(container, (r) => txt(r).includes('resolved') || txt(r).includes('closed'));
+      const high = countDomRows(container, (r) => txt(r).includes('high') || txt(r).includes('urgent'));
+      return [
+        { label: 'Total Tickets', value: total, icon: 'life-buoy', color: 'kpi-blue' },
+        { label: 'Open Tickets', value: open, icon: 'message-square', color: 'kpi-amber' },
+        { label: 'Resolved', value: resolved, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'High Priority', value: high, icon: 'alert-circle', color: 'kpi-red' }
+      ];
+    }
+    case 'delivery-management': {
+      const slabs = Array.isArray(adminState?.slabs) ? adminState.slabs : [];
+      const active = slabs.filter((s) => Number(s.is_available) === 1).length;
+      const freeThresh = adminState?.settings?.free_delivery_threshold || 299;
+      const maxRad = adminState?.settings?.max_delivery_radius_km || 10;
+      return [
+        { label: 'Total Slabs', value: slabs.length, icon: 'map-pin', color: 'kpi-blue' },
+        { label: 'Active Slabs', value: active, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Max Radius (KM)', value: `${maxRad} km`, icon: 'navigation', color: 'kpi-purple' },
+        { label: 'Free Delivery Above', value: `₹${freeThresh}`, icon: 'truck', color: 'kpi-amber' }
+      ];
+    }
+    case 'service-zones': {
+      const total = countDomRows(container);
+      const cities = new Set(Array.from(container.querySelectorAll('tbody tr td:nth-child(2)')).map((td) => td.textContent.trim()).filter(Boolean)).size;
+      return [
+        { label: 'Service Zones', value: total, icon: 'globe', color: 'kpi-blue' },
+        { label: 'Cities Covered', value: cities, icon: 'building-2', color: 'kpi-green' },
+        { label: 'Active Zones', value: total, icon: 'check-circle-2', color: 'kpi-teal' },
+        { label: 'Pincode Coverage', value: total ? 'Active' : 'None', icon: 'map', color: 'kpi-amber' }
+      ];
+    }
+    case 'commission': {
+      const rate = adminState?.settings?.default_commission_rate || 15;
+      return [
+        { label: 'Global Commission', value: `${rate}%`, icon: 'percent', color: 'kpi-blue' },
+        { label: 'Admin Commission', value: `₹${Number(k.commission || 0).toFixed(0)}`, icon: 'wallet', color: 'kpi-green' },
+        { label: 'Vendor Earnings', value: `₹${Number(k.vendorEarnings || 0).toFixed(0)}`, icon: 'store', color: 'kpi-purple' },
+        { label: 'Platform Fee', value: `₹${adminState?.settings?.platform_fee || 5}`, icon: 'coins', color: 'kpi-amber' }
+      ];
+    }
+    case 'tax-gst': {
+      const total = countDomRows(container);
+      return [
+        { label: 'Tax & GST Rules', value: total, icon: 'receipt', color: 'kpi-blue' },
+        { label: 'Default GST Rate', value: `${adminState?.settings?.tax_percentage || 5}%`, icon: 'percent', color: 'kpi-green' },
+        { label: 'Active Rules', value: total, icon: 'check-circle-2', color: 'kpi-teal' },
+        { label: 'Invoice Tax Mode', value: 'GST', icon: 'file-text', color: 'kpi-amber' }
+      ];
+    }
+    case 'payments': {
+      const total = countDomRows(container);
+      return [
+        { label: 'Total Sales', value: `₹${Number(k.totalSales || 0).toFixed(0)}`, icon: 'credit-card', color: 'kpi-blue' },
+        { label: 'COD Records', value: total, icon: 'banknote', color: 'kpi-amber' },
+        { label: 'Delivery Charges', value: `₹${Number(k.deliveryCharges || 0).toFixed(0)}`, icon: 'truck', color: 'kpi-green' },
+        { label: 'Rider Payouts', value: `₹${Number(k.deliveryBoyEarnings || 0).toFixed(0)}`, icon: 'bike', color: 'kpi-purple' }
+      ];
+    }
+    case 'coupons': {
+      const total = countDomRows(container);
+      const active = countDomRows(container, (r) => txt(r).includes('active') && !txt(r).includes('inactive'));
+      return [
+        { label: 'Total Coupons', value: total, icon: 'ticket', color: 'kpi-blue' },
+        { label: 'Active Offers', value: active, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Inactive / Expired', value: Math.max(0, total - active), icon: 'clock', color: 'kpi-amber' },
+        { label: 'Promo Engine', value: 'Live', icon: 'sparkles', color: 'kpi-purple' }
+      ];
+    }
+    case 'banners': {
+      const total = container.querySelectorAll('.banner-card, tbody tr').length;
+      const active = Array.from(container.querySelectorAll('.status-badge')).filter((b) => txt(b).includes('active')).length;
+      return [
+        { label: 'Total Banners', value: total, icon: 'image', color: 'kpi-blue' },
+        { label: 'Active Banners', value: active, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Draft / Paused', value: Math.max(0, total - active), icon: 'pause-circle', color: 'kpi-amber' },
+        { label: 'Placements', value: 'Home & Cat', icon: 'layout', color: 'kpi-purple' }
+      ];
+    }
+    case 'hero-videos': {
+      const total = countDomRows(container);
+      const active = countDomRows(container, (r) => txt(r).includes('active') && !txt(r).includes('inactive'));
+      return [
+        { label: 'Header Videos', value: total, icon: 'film', color: 'kpi-blue' },
+        { label: 'Active Videos', value: active, icon: 'play-circle', color: 'kpi-green' },
+        { label: 'Paused Videos', value: Math.max(0, total - active), icon: 'pause-circle', color: 'kpi-amber' },
+        { label: 'Auto Sequence', value: 'Enabled', icon: 'list-ordered', color: 'kpi-purple' }
+      ];
+    }
+    case 'reviews': {
+      const total = countDomRows(container);
+      const approved = countDomRows(container, (r) => txt(r).includes('approved'));
+      return [
+        { label: 'Total Reviews', value: total, icon: 'star', color: 'kpi-amber' },
+        { label: 'Approved', value: approved, icon: 'check-circle-2', color: 'kpi-green' },
+        { label: 'Pending / Flagged', value: Math.max(0, total - approved), icon: 'flag', color: 'kpi-red' },
+        { label: 'Moderation', value: 'Active', icon: 'shield-check', color: 'kpi-blue' }
+      ];
+    }
+    case 'audit-logs': {
+      const total = countDomRows(container);
+      const logins = countDomRows(container, (r) => txt(r).includes('login'));
+      const creates = countDomRows(container, (r) => txt(r).includes('create') || txt(r).includes('update'));
+      const deletes = countDomRows(container, (r) => txt(r).includes('delete') || txt(r).includes('clear'));
+      return [
+        { label: 'Total Events', value: total, icon: 'shield-check', color: 'kpi-blue' },
+        { label: 'Auth Logins', value: logins, icon: 'log-in', color: 'kpi-green' },
+        { label: 'Creates / Updates', value: creates, icon: 'edit-3', color: 'kpi-purple' },
+        { label: 'Deletions / Resets', value: deletes, icon: 'trash-2', color: 'kpi-red' }
+      ];
+    }
+    case 'admin-users': {
+      const total = countDomRows(container);
+      const active = countDomRows(container, (r) => txt(r).includes('active'));
+      const superAdmins = countDomRows(container, (r) => txt(r).includes('super_admin'));
+      return [
+        { label: 'Admin Accounts', value: total, icon: 'user-cog', color: 'kpi-blue' },
+        { label: 'Active Admins', value: active, icon: 'user-check', color: 'kpi-green' },
+        { label: 'Super Admins', value: superAdmins, icon: 'shield', color: 'kpi-amber' },
+        { label: 'RBAC Roles', value: 4, icon: 'key', color: 'kpi-purple' }
+      ];
+    }
+    case 'trash': {
+      const total = countDomRows(container);
+      return [
+        { label: 'Items in Trash', value: total, icon: 'trash-2', color: 'kpi-red' },
+        { label: 'Recoverable', value: total, icon: 'rotate-ccw', color: 'kpi-green' },
+        { label: 'Soft Delete', value: 'Enabled', icon: 'shield-check', color: 'kpi-blue' },
+        { label: 'Retention', value: 'Manual', icon: 'archive', color: 'kpi-amber' }
+      ];
+    }
+    default:
+      return null;
+  }
+}
+
+function injectSectionKPIs() {
+  const container = document.getElementById('moduleContainer');
+  if (!container || currentModule === 'dashboard') return;
+  if (container.querySelector('.section-kpi-grid')) return;
+  if (!container.querySelector('.card-panel')) return; // wait until async content finishes rendering
+
+  const cards = buildSectionKPICards(currentModule, container);
+  if (!cards || !cards.length) return;
+
+  const grid = document.createElement('div');
+  grid.className = 'kpi-grid section-kpi-grid';
+  grid.style.marginBottom = '20px';
+  grid.innerHTML = cards
+    .map(
+      (c) => `
+      <div class="kpi-card">
+        <div class="kpi-info">
+          <p>${c.label}</p>
+          <h3>${typeof c.value === 'number' ? c.value.toLocaleString() : c.value}</h3>
+        </div>
+        <div class="kpi-icon-wrap ${c.color}"><i data-lucide="${c.icon}"></i></div>
+      </div>`
+    )
+    .join('');
+
+  container.insertBefore(grid, container.firstChild);
+  if (window.lucide) window.lucide.createIcons();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const mc = document.getElementById('moduleContainer');
+  if (!mc) return;
+  const observer = new MutationObserver(() => {
+    injectSectionKPIs();
+  });
+  observer.observe(mc, { childList: true });
+});
