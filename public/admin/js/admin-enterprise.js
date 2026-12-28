@@ -1166,7 +1166,8 @@ function injectSectionKPIs(forceRefresh = false) {
   if (!container || currentModule === 'dashboard') return;
   const existing = container.querySelector('.section-kpi-grid');
   if (existing && !forceRefresh) return;
-  if (!container.querySelector('.card-panel')) return; // wait until async content finishes rendering
+  const panel = container.querySelector('.card-panel');
+  if (!panel || panel.textContent.trim() === 'Loading...') return; // wait until async content finishes rendering
 
   const cards = buildSectionKPICards(currentModule, container);
   if (!cards || !cards.length) return;
@@ -1192,16 +1193,6 @@ function injectSectionKPIs(forceRefresh = false) {
   }
   if (window.lucide) window.lucide.createIcons();
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-  const mc = document.getElementById('moduleContainer');
-  if (!mc) return;
-  const observer = new MutationObserver((mutations) => {
-    const touchedBody = mutations.some((m) => m.target && m.target.id === 'heroVideosBody');
-    injectSectionKPIs(touchedBody);
-  });
-  observer.observe(mc, { childList: true, subtree: true });
-});
 
 // -----------------------------------------------------------------------------
 // 8. UNIVERSAL SEARCH & FILTER TOOLBAR FOR ALL SECTIONS
@@ -1309,7 +1300,10 @@ function applySectionFilters() {
 
   const countEl = document.getElementById('secFilterCount');
   if (countEl) {
-    countEl.textContent = `Showing ${visible} of ${items.length}`;
+    const nextText = `Showing ${visible} of ${items.length}`;
+    if (countEl.textContent !== nextText) {
+      countEl.textContent = nextText;
+    }
   }
 }
 
@@ -1325,7 +1319,7 @@ function injectSectionFilterBar(forceRefresh = false) {
   if (!container || currentModule === 'dashboard') return;
   if (!(currentModule in SECTION_FILTER_CONFIG)) return;
   const panel = container.querySelector('.card-panel');
-  if (!panel) return;
+  if (!panel || panel.textContent.trim() === 'Loading...') return;
 
   const existing = container.querySelector('.section-filter-bar');
   if (existing && !forceRefresh) {
@@ -1365,12 +1359,20 @@ function injectSectionFilterBar(forceRefresh = false) {
   applySectionFilters();
 }
 
+let isMutatingEnterpriseUI = false;
 document.addEventListener('DOMContentLoaded', () => {
   const mc = document.getElementById('moduleContainer');
   if (!mc) return;
-  const filterObserver = new MutationObserver((mutations) => {
+  const unifiedObserver = new MutationObserver((mutations) => {
+    if (isMutatingEnterpriseUI) return;
     const touchedBody = mutations.some((m) => m.target && m.target.id === 'heroVideosBody');
-    injectSectionFilterBar(touchedBody);
+    isMutatingEnterpriseUI = true;
+    try {
+      injectSectionKPIs(touchedBody);
+      injectSectionFilterBar(touchedBody);
+    } finally {
+      isMutatingEnterpriseUI = false;
+    }
   });
-  filterObserver.observe(mc, { childList: true, subtree: true });
+  unifiedObserver.observe(mc, { childList: true, subtree: true });
 });
