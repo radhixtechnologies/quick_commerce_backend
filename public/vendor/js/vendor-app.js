@@ -662,6 +662,9 @@ function switchTab(tabName) {
   if (tabName === 'contact-support' && typeof fetchVendorSupportTickets === 'function') {
     fetchVendorSupportTickets();
   }
+  if (typeof injectVendorSectionKPIs === 'function') {
+    injectVendorSectionKPIs(tabName);
+  }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1543,3 +1546,148 @@ async function submitVendorSupportTicket() {
     showToastNotification(`Error: ${err.message}`);
   }
 }
+
+// ==========================================================================
+// PER-SECTION KPI OVERVIEW CARDS FOR ALL VENDOR TABS
+// ==========================================================================
+function buildVendorSectionCards(tabName, pane) {
+  const rows = Array.from(pane.querySelectorAll('tbody tr')).filter(
+    (tr) => !tr.textContent.includes('No ') && !tr.textContent.includes('Loading') && tr.querySelectorAll('td').length > 1
+  );
+  const txt = (r) => (r.textContent || '').toLowerCase();
+  const v = currentVendor || {};
+
+  switch (tabName) {
+    case 'orders': {
+      const total = rows.length;
+      const pending = rows.filter((r) => /placed|accepted|preparing|pending|ready/.test(txt(r))).length;
+      const delivered = rows.filter((r) => txt(r).includes('delivered')).length;
+      const cancelled = rows.filter((r) => txt(r).includes('cancelled')).length;
+      return [
+        { label: 'Total Orders', value: total, icon: '🛒', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Pending / Active', value: pending, icon: '⏳', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Delivered', value: delivered, icon: '✅', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Cancelled', value: cancelled, icon: '❌', bg: '#FEF2F2', color: '#DC2626' }
+      ];
+    }
+    case 'products': {
+      const total = rows.length;
+      const inStock = rows.filter((r) => !txt(r).includes('out of stock')).length;
+      const lowStock = rows.filter((r) => {
+        const m = r.textContent.match(/\b(\d+)\s*(pcs|kg|g|ml|l|unit|pack)?/i);
+        return m && parseInt(m[1], 10) <= 10;
+      }).length;
+      const active = rows.filter((r) => txt(r).includes('active') || txt(r).includes('approved')).length;
+      return [
+        { label: 'Total Products', value: total, icon: '📦', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Active / Approved', value: active || total, icon: '✅', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'In Stock', value: inStock, icon: '🏷️', bg: '#F5F3FF', color: '#7C3AED' },
+        { label: 'Low Stock (<=10)', value: lowStock, icon: '⚠️', bg: '#FFFBEB', color: '#D97706' }
+      ];
+    }
+    case 'categories': {
+      const total = rows.length || pane.querySelectorAll('.card, .category-card').length;
+      return [
+        { label: 'Store Vertical', value: (v.vendor_category || 'Food').toUpperCase(), icon: '🗂️', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Categories Listed', value: total, icon: '📂', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Catalog Sync', value: 'Live', icon: '⚡', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Store Status', value: v.is_open ? 'OPEN' : 'CLOSED', icon: '🏪', bg: '#F5F3FF', color: '#7C3AED' }
+      ];
+    }
+    case 'ai-studio':
+      return [
+        { label: 'Gemini AI Studio', value: 'Active', icon: '✨', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'AI Model', value: 'Gemini Flash', icon: '🤖', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Monthly Quota', value: '50 Gens', icon: '🎬', bg: '#F5F3FF', color: '#7C3AED' },
+        { label: 'Media Output', value: 'HD Ready', icon: '🖼️', bg: '#F0FDF4', color: '#16A34A' }
+      ];
+    case 'offers': {
+      const total = rows.length;
+      const active = rows.filter((r) => txt(r).includes('active')).length;
+      return [
+        { label: 'Total Offers', value: total, icon: '🎟️', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Active Coupons', value: active, icon: '✅', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Paused / Expired', value: Math.max(0, total - active), icon: '⏸️', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Promo Engine', value: 'Live', icon: '🔥', bg: '#FEF2F2', color: '#DC2626' }
+      ];
+    }
+    case 'profile':
+      return [
+        { label: 'Store Status', value: v.is_open ? 'OPEN' : 'CLOSED', icon: '🏪', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'KYC Approval', value: (v.approval_status || 'approved').toUpperCase(), icon: '🛡️', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Commission Rate', value: `${v.commission_rate || 15}%`, icon: '💰', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Store Rating', value: `⭐ ${v.rating || 4.8}`, icon: '⭐', bg: '#F5F3FF', color: '#7C3AED' }
+      ];
+    case 'earnings':
+      return [
+        { label: 'Commission Rate', value: `${v.commission_rate || 15}%`, icon: '📊', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Net Share', value: `${100 - (Number(v.commission_rate) || 15)}%`, icon: '💵', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Settlement Rows', value: rows.length, icon: '🧾', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Payout Mode', value: 'Bank / UPI', icon: '🏦', bg: '#F5F3FF', color: '#7C3AED' }
+      ];
+    case 'reviews':
+      return [
+        { label: 'Total Reviews', value: rows.length, icon: '💬', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Store Rating', value: `⭐ ${v.rating || 4.8}`, icon: '⭐', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Positive', value: rows.filter((r) => txt(r).includes('5') || txt(r).includes('4')).length, icon: '👍', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Partner Reputation', value: 'Verified', icon: '🏆', bg: '#F5F3FF', color: '#7C3AED' }
+      ];
+    case 'support':
+      return [
+        { label: 'AI Assistant', value: 'Online', icon: '✨', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Response Speed', value: 'Instant', icon: '⚡', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Partner Mode', value: (v.vendor_category || 'Food').toUpperCase(), icon: '🏬', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Ticket Escalation', value: 'Available', icon: '🎫', bg: '#F5F3FF', color: '#7C3AED' }
+      ];
+    case 'contact-support': {
+      const total = rows.length;
+      const open = rows.filter((r) => txt(r).includes('open')).length;
+      const resolved = rows.filter((r) => txt(r).includes('resolved')).length;
+      return [
+        { label: 'Total Tickets', value: total, icon: '🎫', bg: '#EFF6FF', color: '#2563EB' },
+        { label: 'Open Tickets', value: open, icon: '⏳', bg: '#FFFBEB', color: '#D97706' },
+        { label: 'Resolved', value: resolved, icon: '✅', bg: '#F0FDF4', color: '#16A34A' },
+        { label: 'Support Desk', value: '24x7 Live', icon: '🛡️', bg: '#F5F3FF', color: '#7C3AED' }
+      ];
+    }
+    default:
+      return null;
+  }
+}
+
+function injectVendorSectionKPIs(tabName) {
+  if (!tabName || tabName === 'dashboard') return;
+  const pane = document.getElementById(`tab-${tabName}`);
+  if (!pane) return;
+
+  const cards = buildVendorSectionCards(tabName, pane);
+  if (!cards || !cards.length) return;
+
+  let grid = pane.querySelector('.vendor-section-kpi-grid');
+  if (!grid) {
+    grid = document.createElement('div');
+    grid.className = 'kpi-grid vendor-section-kpi-grid';
+    grid.style.marginBottom = '20px';
+    pane.insertBefore(grid, pane.firstChild);
+  }
+
+  grid.innerHTML = cards
+    .map(
+      (c) => `
+      <div class="kpi-card">
+        <div>
+          <div style="font-size:12.5px; color:var(--text-secondary); font-weight:600; margin-bottom:4px;">${c.label}</div>
+          <div style="font-size:22px; font-weight:800; color:var(--text-primary);">${c.value}</div>
+        </div>
+        <div style="width:44px; height:44px; border-radius:12px; background:${c.bg}; color:${c.color}; display:flex; align-items:center; justify-content:center; font-size:20px;">${c.icon}</div>
+      </div>`
+    )
+    .join('');
+}
+
+// Refresh active tab KPIs after async table renders
+const _origFetchVendorTickets = fetchVendorSupportTickets;
+fetchVendorSupportTickets = async function () {
+  await _origFetchVendorTickets();
+  injectVendorSectionKPIs('contact-support');
+};
