@@ -1104,8 +1104,9 @@ function buildSectionKPICards(mod, container) {
       ];
     }
     case 'hero-videos': {
-      const total = countDomRows(container);
-      const active = countDomRows(container, (r) => txt(r).includes('active') && !txt(r).includes('inactive'));
+      const list = Array.isArray(window.__adminHeroVideosList) ? window.__adminHeroVideosList : [];
+      const total = list.length;
+      const active = list.filter((v) => Number(v.is_active) === 1).length;
       return [
         { label: 'Header Videos', value: total, icon: 'film', color: 'kpi-blue' },
         { label: 'Active Videos', value: active, icon: 'play-circle', color: 'kpi-green' },
@@ -1160,16 +1161,17 @@ function buildSectionKPICards(mod, container) {
   }
 }
 
-function injectSectionKPIs() {
+function injectSectionKPIs(forceRefresh = false) {
   const container = document.getElementById('moduleContainer');
   if (!container || currentModule === 'dashboard') return;
-  if (container.querySelector('.section-kpi-grid')) return;
+  const existing = container.querySelector('.section-kpi-grid');
+  if (existing && !forceRefresh) return;
   if (!container.querySelector('.card-panel')) return; // wait until async content finishes rendering
 
   const cards = buildSectionKPICards(currentModule, container);
   if (!cards || !cards.length) return;
 
-  const grid = document.createElement('div');
+  const grid = existing || document.createElement('div');
   grid.className = 'kpi-grid section-kpi-grid';
   grid.style.marginBottom = '20px';
   grid.innerHTML = cards
@@ -1185,15 +1187,18 @@ function injectSectionKPIs() {
     )
     .join('');
 
-  container.insertBefore(grid, container.firstChild);
+  if (!existing) {
+    container.insertBefore(grid, container.firstChild);
+  }
   if (window.lucide) window.lucide.createIcons();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   const mc = document.getElementById('moduleContainer');
   if (!mc) return;
-  const observer = new MutationObserver(() => {
-    injectSectionKPIs();
+  const observer = new MutationObserver((mutations) => {
+    const touchedBody = mutations.some((m) => m.target && m.target.id === 'heroVideosBody');
+    injectSectionKPIs(touchedBody);
   });
-  observer.observe(mc, { childList: true });
+  observer.observe(mc, { childList: true, subtree: true });
 });
