@@ -1450,27 +1450,82 @@ async function updateNotificationPreferences(req, res) {
 async function submitContactUs(req, res) {
   try {
     const vendorId = req.user?.vendorId || req.body.vendor_id || null;
-    const { subject, message, email, phone } = req.body;
+    let userId = req.user?.id || null;
+    const { subject, message, category = 'Vendor Support', priority = 'medium', email, phone } = req.body || {};
     if (!subject || !message) {
       return res.status(400).json({ success: false, message: 'Subject and message are required' });
     }
-    if (!db.memoryStore.supportTickets) db.memoryStore.supportTickets = [];
+    const normPriority = ['low', 'medium', 'high'].includes(String(priority).toLowerCase())
+      ? String(priority).toLowerCase()
+      : 'medium';
+    const ticketNo = `TCK-${Date.now().toString().slice(-6)}`;
+
+    if (db.isConnected()) {
+      if (!userId && vendorId) {
+        const [v] = await db.query('SELECT user_id FROM vendors WHERE id = ? LIMIT 1', [vendorId]);
+        if (v) userId = v.user_id;
+      }
+      if (!userId) {
+        const [u] = await db.query('SELECT id FROM users ORDER BY id ASC LIMIT 1');
+        if (u) userId = u.id;
+      }
+      await db.query(
+        'INSERT INTO support_tickets (ticket_no, user_id, subject, message, category, priority, source_role) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [ticketNo, userId || 1, String(subject).trim(), String(message).trim(), category, normPriority, 'vendor']
+      );
+    }
+
+    if (!db.memoryStore.support_tickets) db.memoryStore.support_tickets = [];
     const ticket = {
-      id: `TKT-${Date.now().toString().slice(-6)}`,
+      id: Date.now(),
+      ticket_no: ticketNo,
+      user_id: userId,
       vendor_id: vendorId,
-      subject,
-      message,
+      subject: String(subject).trim(),
+      message: String(message).trim(),
+      category,
+      priority: normPriority,
       email: email || '',
       phone: phone || '',
       status: 'open',
+      source_role: 'vendor',
       created_at: new Date().toISOString()
     };
-    db.memoryStore.supportTickets.push(ticket);
+    db.memoryStore.support_tickets.unshift(ticket);
     res.status(201).json({
       success: true,
-      message: `Support ticket ${ticket.id} submitted! Our partner team will contact you shortly.`,
+      message: `Support ticket ${ticketNo} submitted! Our partner team will contact you shortly.`,
       ticket
     });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function getVendorTickets(req, res) {
+  try {
+    const vendorId = req.user?.vendorId || req.query.vendor_id || null;
+    let userId = req.user?.id || null;
+    let tickets = [];
+    if (db.isConnected()) {
+      if (!userId && vendorId) {
+        const [v] = await db.query('SELECT user_id FROM vendors WHERE id = ? LIMIT 1', [vendorId]);
+        if (v) userId = v.user_id;
+      }
+      if (userId) {
+        tickets = await db.query(
+          'SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC LIMIT 100',
+          [userId]
+        );
+      }
+    } else {
+      tickets = (db.memoryStore.support_tickets || []).filter(
+        (t) =>
+          (vendorId && String(t.vendor_id) === String(vendorId)) ||
+          (userId && String(t.user_id) === String(userId))
+      );
+    }
+    res.json({ success: true, tickets });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1550,6 +1605,7 @@ module.exports = {
   getVendorNotifications,
   updateNotificationPreferences,
   submitContactUs,
+  getVendorTickets,
   deleteVendorAccount,
   getVendorBanners
 };

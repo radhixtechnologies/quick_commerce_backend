@@ -135,16 +135,55 @@ async function clearCart(req, res) {
 async function createSupportTicket(req, res) {
   try {
     const userId = req.user.id;
-    const { subject, message, category = 'Order Issue', order_id = null } = req.body;
+    const { subject, message, category = 'General Inquiry', priority = 'medium', order_id = null } = req.body || {};
+    if (!subject || !message) {
+      return res.status(400).json({ success: false, message: 'Subject and message are required.' });
+    }
+    const normPriority = ['low', 'medium', 'high'].includes(String(priority).toLowerCase())
+      ? String(priority).toLowerCase()
+      : 'medium';
     const ticketNo = 'TCK-' + Math.floor(100000 + Math.random() * 900000);
 
     if (db.isConnected()) {
       await db.query(
-        'INSERT INTO support_tickets (ticket_no, user_id, order_id, subject, message, category) VALUES (?, ?, ?, ?, ?, ?)',
-        [ticketNo, userId, order_id, subject, message, category]
+        'INSERT INTO support_tickets (ticket_no, user_id, order_id, subject, message, category, priority, source_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [ticketNo, userId, order_id || null, String(subject).trim(), String(message).trim(), category, normPriority, 'customer']
       );
+    } else {
+      if (!db.memoryStore.support_tickets) db.memoryStore.support_tickets = [];
+      db.memoryStore.support_tickets.unshift({
+        id: Date.now(),
+        ticket_no: ticketNo,
+        user_id: userId,
+        order_id: order_id || null,
+        subject: String(subject).trim(),
+        message: String(message).trim(),
+        category,
+        priority: normPriority,
+        status: 'open',
+        source_role: 'customer',
+        created_at: new Date().toISOString()
+      });
     }
     res.status(201).json({ success: true, message: 'Support ticket registered', ticketNo });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+async function getSupportTickets(req, res) {
+  try {
+    const userId = req.user.id;
+    let tickets = [];
+    if (db.isConnected()) {
+      tickets = await db.query(
+        'SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC LIMIT 100',
+        [userId]
+      );
+    } else {
+      tickets = (db.memoryStore.support_tickets || []).filter((t) => String(t.user_id) === String(userId));
+    }
+    res.json({ success: true, tickets });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -157,5 +196,6 @@ module.exports = {
   getCart,
   addToCart,
   clearCart,
-  createSupportTicket
+  createSupportTicket,
+  getSupportTickets
 };

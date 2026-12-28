@@ -72,6 +72,10 @@
         <span>💬</span>
         <span>AI Workflow Support</span>
       </a>
+      <a class="nav-link" data-tab="contact-support">
+        <span>🎫</span>
+        <span>Contact Us / Tickets</span>
+      </a>
     </nav>
 
     <div class="sidebar-footer">
@@ -506,6 +510,58 @@
         </div>
       </div>
 
+      <!-- TAB: CONTACT US / SUPPORT TICKETS -->
+      <div class="tab-pane" id="tab-contact-support" style="display:none;">
+        <div class="card" style="padding:22px; margin-bottom:20px;">
+          <h3 style="margin:0 0 6px;">Contact Xwayu Support &amp; Raise a Ticket</h3>
+          <p style="margin:0 0 16px; font-size:13px; color:#64748B;">Need help with payouts, orders, KYC, or catalog? Submit a support ticket and our admin team will respond.</p>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;">
+            <div>
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Subject *</label>
+              <input type="text" id="vendorTicketSubject" class="form-control" placeholder="e.g. Payout settlement delay" />
+            </div>
+            <div>
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Category</label>
+              <select id="vendorTicketCategory" class="form-control">
+                <option value="Payout & Settlement">Payout &amp; Settlement</option>
+                <option value="Order Issue">Order Issue</option>
+                <option value="KYC & Account">KYC &amp; Account</option>
+                <option value="Catalog & Products">Catalog &amp; Products</option>
+                <option value="General Inquiry">General Inquiry</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Priority</label>
+              <select id="vendorTicketPriority" class="form-control">
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Message / Details *</label>
+            <textarea id="vendorTicketMessage" class="form-control" rows="3" placeholder="Describe your issue in detail..."></textarea>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="submitVendorSupportTicket()">Submit Support Ticket</button>
+        </div>
+
+        <div class="card" style="padding:22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;">My Support Tickets</h3>
+            <button type="button" class="btn btn-outline" onclick="fetchVendorSupportTickets()">Refresh</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="table" style="width:100%;">
+              <thead><tr><th>Ticket #</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Admin Reply</th></tr></thead>
+              <tbody id="vendorTicketsTableBody">
+                <tr><td colspan="6" style="text-align:center; padding:18px; color:#64748B;">No tickets raised yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
     </div>
   </main>
 
@@ -886,6 +942,6 @@
   </div>
 
   <!-- Vendor App Logic -->
-  <script src="/vendor/js/vendor-app.js?v=3.0"></script>
+  <script src="/vendor/js/vendor-app.js?v=3.1"></script>
 </body>
 </html>

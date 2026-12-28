@@ -289,6 +289,8 @@ async function ensureLongTextImageColumns() {
     'ALTER TABLE delivery_boys ADD COLUMN emergency_contact VARCHAR(30) DEFAULT NULL',
     "ALTER TABLE users MODIFY COLUMN role VARCHAR(40) NOT NULL DEFAULT 'customer'",
     'ALTER TABLE hero_videos ADD COLUMN poster_url LONGTEXT DEFAULT NULL',
+    'ALTER TABLE support_tickets ADD COLUMN admin_reply TEXT DEFAULT NULL',
+    "ALTER TABLE support_tickets ADD COLUMN source_role VARCHAR(30) DEFAULT 'customer'",
     `CREATE TABLE IF NOT EXISTS audit_logs (
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
       admin_id INT UNSIGNED NULL,

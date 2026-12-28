@@ -651,6 +651,9 @@ function switchTab(tabName) {
 
   if (activeLink) activeLink.classList.add('active');
   if (activePane) activePane.style.display = 'block';
+  if (tabName === 'contact-support' && typeof fetchVendorSupportTickets === 'function') {
+    fetchVendorSupportTickets();
+  }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1465,4 +1468,70 @@ async function sendAiMessage() {
     `;
   }
   history.scrollTop = history.scrollHeight;
+}
+
+// ==========================================================================
+// VENDOR CONTACT US & SUPPORT TICKETS
+// ==========================================================================
+async function fetchVendorSupportTickets() {
+  const tbody = document.getElementById('vendorTicketsTableBody');
+  if (!tbody) return;
+  try {
+    const token = localStorage.getItem('vendor_token') || '';
+    const res = await fetch(`${API_BASE}/vendor/support-tickets`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    const data = await res.json();
+    const tickets = data.tickets || [];
+    if (!tickets.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748B;">No tickets raised yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = tickets
+      .map(
+        (t) => `
+      <tr>
+        <td><b>${t.ticket_no || `#${t.id}`}</b></td>
+        <td>${t.subject || '—'}</td>
+        <td>${t.category || 'General'}</td>
+        <td style="text-transform:capitalize;">${t.priority || 'medium'}</td>
+        <td><span style="padding:3px 8px; border-radius:10px; font-size:11px; font-weight:700; background:${t.status === 'resolved' ? '#DCFCE7' : '#FEF3C7'}; color:${t.status === 'resolved' ? '#15803D' : '#B45309'};">${(t.status || 'open').toUpperCase()}</span></td>
+        <td>${t.admin_reply || '<span style="color:#94A3B8;">Pending review</span>'}</td>
+      </tr>`
+      )
+      .join('');
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#DC2626;">Could not load support tickets.</td></tr>';
+  }
+}
+
+async function submitVendorSupportTicket() {
+  const subject = document.getElementById('vendorTicketSubject')?.value.trim();
+  const category = document.getElementById('vendorTicketCategory')?.value || 'General Inquiry';
+  const priority = document.getElementById('vendorTicketPriority')?.value || 'medium';
+  const message = document.getElementById('vendorTicketMessage')?.value.trim();
+
+  if (!subject || !message) {
+    return showToastNotification('Please enter both Subject and Message.');
+  }
+
+  try {
+    const token = localStorage.getItem('vendor_token') || '';
+    const res = await fetch(`${API_BASE}/vendor/contact`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ subject, category, priority, message, vendor_id: currentVendorId })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Could not submit ticket');
+    showToastNotification(data.message || 'Support ticket submitted!');
+    document.getElementById('vendorTicketSubject').value = '';
+    document.getElementById('vendorTicketMessage').value = '';
+    fetchVendorSupportTickets();
+  } catch (err) {
+    showToastNotification(`Error: ${err.message}`);
+  }
 }

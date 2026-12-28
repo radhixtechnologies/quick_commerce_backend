@@ -47,7 +47,10 @@ router.get('/reviews', vendorController.getReviews);
 router.get('/cms', vendorController.getVendorCmsPages);
 router.get('/notifications', vendorController.getVendorNotifications);
 router.patch('/notifications/preferences', vendorController.updateNotificationPreferences);
+router.get('/contact', vendorController.getVendorTickets);
 router.post('/contact', vendorController.submitContactUs);
+router.get('/support-tickets', vendorController.getVendorTickets);
+router.post('/support-tickets', vendorController.submitContactUs);
 router.delete('/account', vendorController.deleteVendorAccount);
 router.get('/banners', vendorController.getVendorBanners);
 
