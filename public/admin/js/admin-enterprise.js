@@ -1600,3 +1600,79 @@ window.inspectVendorKyc = async function (vendorId) {
     invWrapper.innerHTML = `<div style="font-size:12.5px; color:#DC2626;">Could not load vendor inventory.</div>`;
   }
 };
+
+async function openVendorInventoryModal(vendorId) {
+  const vendor = (Array.isArray(allLoadedVendors) ? allLoadedVendors : []).find((v) => String(v.id) === String(vendorId));
+  if (!vendor) return showToast('Vendor not found.');
+
+  const titleEl = document.getElementById('viModalTitle');
+  const subEl = document.getElementById('viModalSub');
+  const bodyEl = document.getElementById('viModalBody');
+
+  if (titleEl) titleEl.textContent = `${vendor.business_name || 'Vendor'} — Details & Inventory`;
+  if (subEl) subEl.textContent = `${(vendor.vendor_category || 'food').toUpperCase()} • ${vendor.phone || '—'} • ${vendor.email || '—'}`;
+  if (bodyEl) bodyEl.innerHTML = '<div style="padding:24px; text-align:center; color:var(--text-muted);">Loading vendor inventory...</div>';
+
+  openModal('vendorInventoryModal');
+
+  try {
+    let products = Array.isArray(window._loadedProducts) ? window._loadedProducts : [];
+    if (!products.length) {
+      const res = await apiRequest('/admin/products');
+      products = res.products || [];
+      window._loadedProducts = products;
+    }
+    const vProducts = products.filter((p) => String(p.vendor_id) === String(vendorId));
+    const inStock = vProducts.filter((p) => Number(p.stock) > 10).length;
+    const lowStock = vProducts.filter((p) => Number(p.stock) > 0 && Number(p.stock) <= 10).length;
+    const outStock = vProducts.filter((p) => Number(p.stock) <= 0).length;
+
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; padding:12px; background:var(--bg-canvas); border-radius:10px; border:1px solid var(--border-color); margin-bottom:16px;">
+          <div><div style="font-size:11px; color:var(--text-muted);">OWNER / LEGAL</div><strong>${vendor.legal_name || vendor.owner_name || vendor.business_name}</strong></div>
+          <div><div style="font-size:11px; color:var(--text-muted);">COMMISSION</div><strong>${vendor.commission_rate || 15}%</strong></div>
+          <div><div style="font-size:11px; color:var(--text-muted);">STORE STATUS</div><strong>${vendor.is_open ? 'OPEN' : 'CLOSED'}</strong></div>
+          <div><div style="font-size:11px; color:var(--text-muted);">APPROVAL</div><strong>${(vendor.approval_status || 'pending').toUpperCase()}</strong></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <h4 style="margin:0; font-size:15px;">Products &amp; Inventory (${vProducts.length})</h4>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px; font-weight:700;">
+            <span style="padding:3px 9px; border-radius:10px; background:#EFF6FF; color:#2563EB;">Total: ${vProducts.length}</span>
+            <span style="padding:3px 9px; border-radius:10px; background:#DCFCE7; color:#15803D;">In Stock: ${inStock}</span>
+            <span style="padding:3px 9px; border-radius:10px; background:#FEF3C7; color:#B45309;">Low Stock: ${lowStock}</span>
+            <span style="padding:3px 9px; border-radius:10px; background:#FEE2E2; color:#B91C1C;">Out: ${outStock}</span>
+          </div>
+        </div>
+
+        ${
+          vProducts.length === 0
+            ? '<div style="padding:24px; text-align:center; background:var(--bg-canvas); border-radius:10px; font-size:13px; color:var(--text-muted);">This vendor has not added any products yet.</div>'
+            : `<div class="custom-table-wrapper" style="max-height:360px; overflow-y:auto;">
+                <table class="custom-table">
+                  <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${vProducts
+                      .map(
+                        (p) => `
+                      <tr>
+                        <td><b>${p.name}</b></td>
+                        <td>${p.category_name || p.category || 'General'}</td>
+                        <td>₹${p.price}</td>
+                        <td style="font-weight:700; color:${Number(p.stock) <= 10 ? '#DC2626' : '#15803D'};">${p.stock ?? 0}</td>
+                        <td><span class="status-badge badge-${p.approval_status || 'approved'}">${(p.approval_status || 'approved').toUpperCase()}</span></td>
+                        <td><button class="btn-outline" style="padding:3px 8px; font-size:11px;" onclick="openProductViewModal(${p.id})">View</button></td>
+                      </tr>`
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      `;
+    }
+  } catch (err) {
+    if (bodyEl) bodyEl.innerHTML = `<div style="color:#DC2626; font-size:13px;">Could not load vendor inventory.</div>`;
+  }
+}

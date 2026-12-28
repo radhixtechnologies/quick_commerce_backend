@@ -1032,7 +1032,8 @@ function renderVendorsView(container) {
                     </span>
                   </td>
                   <td>
-                    <div style="display:flex; gap:6px;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#2563EB; border-color:#BFDBFE;" onclick="openVendorInventoryModal(${v.id})">View Products</button>
                       ${v.approval_status !== 'approved' ? `
                         <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="approveVendor(${v.id})">Approve</button>
                         <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626;" onclick="rejectVendor(${v.id})">Reject</button>
