@@ -1376,3 +1376,159 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   unifiedObserver.observe(mc, { childList: true, subtree: true });
 });
+
+// -----------------------------------------------------------------------------
+// 9. PRODUCT VIEW MODAL & VENDOR INVENTORY INSIDE VENDOR DETAILS
+// -----------------------------------------------------------------------------
+async function openProductViewModal(productId) {
+  let products = Array.isArray(window._loadedProducts) ? window._loadedProducts : [];
+  let prod = products.find((p) => String(p.id) === String(productId));
+  if (!prod) {
+    try {
+      const res = await apiRequest('/admin/products');
+      products = res.products || [];
+      window._loadedProducts = products;
+      prod = products.find((p) => String(p.id) === String(productId));
+    } catch (_) {}
+  }
+  if (!prod) {
+    return showToast('Product details not found.');
+  }
+
+  const titleEl = document.getElementById('pvModalTitle');
+  const bodyEl = document.getElementById('pvModalBody');
+  if (titleEl) titleEl.textContent = prod.name || 'Product Details';
+
+  const displayImg =
+    prod.ai_generated_image_url ||
+    prod.image_url ||
+    prod.raw_image_url ||
+    'https://placehold.co/240x240/F8FAFC/64748B?text=Product';
+
+  let variations = prod.variations;
+  if (typeof variations === 'string') {
+    try { variations = JSON.parse(variations); } catch { variations = null; }
+  }
+  let addons = prod.addons;
+  if (typeof addons === 'string') {
+    try { addons = JSON.parse(addons); } catch { addons = null; }
+  }
+
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:18px;">
+        <img src="${displayImg}" onerror="this.onerror=null; this.src='https://placehold.co/240x240/F8FAFC/64748B?text=Product';"
+             style="width:140px; height:140px; object-fit:cover; border-radius:12px; border:1px solid var(--border-color); flex-shrink:0;" />
+        <div style="flex:1; min-width:220px;">
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <span class="status-badge badge-${prod.approval_status || 'approved'}">${(prod.approval_status || 'approved').toUpperCase()}</span>
+            <span class="status-badge" style="background:var(--bg-canvas); color:var(--text-dark);">${prod.food_type === 'veg' ? 'Veg' : prod.food_type === 'non_veg' ? 'Non-Veg' : 'Service / Item'}</span>
+            ${prod.ai_generated_image_url ? '<span class="status-badge" style="background:#FEF3C7; color:#D97706;">AI Image</span>' : ''}
+          </div>
+          <h3 style="margin:0 0 6px; font-size:18px;">${prod.name}</h3>
+          <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted); line-height:1.45;">${prod.description || 'No description provided.'}</p>
+          <div style="display:flex; flex-wrap:wrap; gap:16px; font-size:13.5px;">
+            <div><strong>Selling Price:</strong> <span style="color:#16A34A; font-weight:800;">₹${prod.price}</span></div>
+            ${prod.discount_price ? `<div><strong>Discount / Offer:</strong> ₹${prod.discount_price}</div>` : ''}
+            <div><strong>Stock:</strong> <span style="font-weight:700; color:${Number(prod.stock) <= 10 ? '#DC2626' : 'var(--text-dark)'};">${prod.stock ?? 0} ${prod.unit || ''}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; padding:14px; background:var(--bg-canvas); border-radius:10px; border:1px solid var(--border-color); margin-bottom:14px;">
+        <div><div style="font-size:11px; color:var(--text-muted);">VENDOR</div><strong>${prod.vendor_name || prod.vendor || `Vendor #${prod.vendor_id}`}</strong></div>
+        <div><div style="font-size:11px; color:var(--text-muted);">CATEGORY</div><strong>${prod.category_name || prod.category || `Category #${prod.category_id}`}</strong></div>
+        <div><div style="font-size:11px; color:var(--text-muted);">PRODUCT ID</div><strong>#${prod.id}</strong></div>
+        <div><div style="font-size:11px; color:var(--text-muted);">AVAILABILITY</div><strong>${Number(prod.is_available) === 0 ? 'Unavailable' : 'Available'}</strong></div>
+      </div>
+
+      ${Array.isArray(variations) && variations.length ? `
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:12.5px; display:block; margin-bottom:6px;">Variations</strong>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${variations.map((v) => `<span style="padding:4px 10px; border-radius:8px; border:1px solid var(--border-color); font-size:12px;">${v.name || v.label || 'Option'}: ₹${v.price || prod.price}</span>`).join('')}
+          </div>
+        </div>` : ''}
+
+      ${Array.isArray(addons) && addons.length ? `
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:12.5px; display:block; margin-bottom:6px;">Add-ons</strong>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${addons.map((a) => `<span style="padding:4px 10px; border-radius:8px; border:1px solid var(--border-color); font-size:12px;">${a.name || 'Add-on'}: +₹${a.price || 0}</span>`).join('')}
+          </div>
+        </div>` : ''}
+
+      ${prod.ai_generated_video_url ? `
+        <div style="margin-top:10px;">
+          <a href="${prod.ai_generated_video_url}" target="_blank" class="btn-outline" style="font-size:12px;">Watch Product AI Video</a>
+        </div>` : ''}
+    `;
+  }
+  openModal('productViewModal');
+}
+
+const originalInspectVendorKyc = window.inspectVendorKyc;
+window.inspectVendorKyc = async function (vendorId) {
+  if (typeof originalInspectVendorKyc === 'function') {
+    originalInspectVendorKyc(vendorId);
+  }
+  const bodyEl = document.getElementById('kycModalBody');
+  if (!bodyEl) return;
+
+  const invWrapper = document.createElement('div');
+  invWrapper.id = 'vendorInventorySection';
+  invWrapper.style.cssText = 'margin-top:20px; padding-top:16px; border-top:1px solid var(--border-color);';
+  invWrapper.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted);">Loading vendor product inventory...</div>';
+  bodyEl.appendChild(invWrapper);
+
+  try {
+    let products = Array.isArray(window._loadedProducts) ? window._loadedProducts : [];
+    if (!products.length) {
+      const res = await apiRequest('/admin/products');
+      products = res.products || [];
+      window._loadedProducts = products;
+    }
+    const vProducts = products.filter((p) => String(p.vendor_id) === String(vendorId));
+    const inStock = vProducts.filter((p) => Number(p.stock) > 10).length;
+    const lowStock = vProducts.filter((p) => Number(p.stock) > 0 && Number(p.stock) <= 10).length;
+    const outStock = vProducts.filter((p) => Number(p.stock) <= 0).length;
+
+    invWrapper.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h4 style="margin:0; font-size:14.5px; color:var(--text-dark);">Vendor Inventory (${vProducts.length} Products)</h4>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px; font-weight:700;">
+          <span style="padding:3px 9px; border-radius:10px; background:#EFF6FF; color:#2563EB;">Total: ${vProducts.length}</span>
+          <span style="padding:3px 9px; border-radius:10px; background:#DCFCE7; color:#15803D;">In Stock: ${inStock}</span>
+          <span style="padding:3px 9px; border-radius:10px; background:#FEF3C7; color:#B45309;">Low Stock: ${lowStock}</span>
+          <span style="padding:3px 9px; border-radius:10px; background:#FEE2E2; color:#B91C1C;">Out: ${outStock}</span>
+        </div>
+      </div>
+      ${
+        vProducts.length === 0
+          ? '<div style="padding:18px; text-align:center; background:var(--bg-canvas); border-radius:10px; font-size:12.5px; color:var(--text-muted);">This vendor has not added any products yet.</div>'
+          : `<div class="custom-table-wrapper" style="max-height:260px; overflow-y:auto;">
+              <table class="custom-table">
+                <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${vProducts
+                    .map(
+                      (p) => `
+                    <tr>
+                      <td><b>${p.name}</b></td>
+                      <td>${p.category_name || p.category || 'General'}</td>
+                      <td>₹${p.price}</td>
+                      <td style="font-weight:700; color:${Number(p.stock) <= 10 ? '#DC2626' : '#15803D'};">${p.stock ?? 0}</td>
+                      <td><span class="status-badge badge-${p.approval_status || 'approved'}">${(p.approval_status || 'approved').toUpperCase()}</span></td>
+                      <td><button class="btn-outline" style="padding:3px 8px; font-size:11px;" onclick="openProductViewModal(${p.id})">View</button></td>
+                    </tr>`
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+      }
+    `;
+  } catch (err) {
+    invWrapper.innerHTML = `<div style="font-size:12.5px; color:#DC2626;">Could not load vendor inventory.</div>`;
+  }
+};

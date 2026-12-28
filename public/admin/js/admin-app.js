@@ -1890,6 +1890,7 @@ async function renderProducts(container) {
   } catch (e) {
     products = [];
   }
+  window._loadedProducts = products;
 
   container.innerHTML = `
     <div class="card-panel">
@@ -1946,7 +1947,7 @@ async function renderProducts(container) {
                   <td><span class="status-badge badge-${p.approval_status || 'approved'}">${(p.approval_status || 'approved').toUpperCase()}</span></td>
                   <td>
                     <div style="display:flex; gap:6px;">
-                      <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="showToast('Product details for ${p.name.replace(/'/g, "\\'")}')">View</button>
+                      <button class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="openProductViewModal(${p.id})">View</button>
                       <button class="btn-outline" style="padding:4px 8px; font-size:11px; color:#DC2626; border-color:#FCA5A5;" onclick="deleteSingleBulk('products', ${p.id}, 'products', 'product ${p.name.replace(/'/g, "\\'")}')">Delete</button>
                     </div>
                   </td>

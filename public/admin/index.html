@@ -848,11 +848,25 @@
     </div>
   </div>
 
+  <!-- MODAL: PRODUCT VIEW DETAILS -->
+  <div class="modal-overlay" id="productViewModal" style="z-index:3200;">
+    <div class="modal-box" style="max-width:680px;">
+      <div class="modal-header">
+        <h3 id="pvModalTitle">Product Details</h3>
+        <button class="modal-close-btn" onclick="closeModal('productViewModal')">&times;</button>
+      </div>
+      <div class="modal-body" id="pvModalBody" style="max-height:74vh; overflow-y:auto;"></div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('productViewModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
   </div><!-- /#adminAppShell -->
 
   <!-- MAIN APP SCRIPT WITH CACHE-BUSTER -->
-  <script src="/admin/js/admin-app.js?v=3.8"></script>
-  <script src="/admin/js/admin-enterprise.js?v=1.5"></script>
+  <script src="/admin/js/admin-app.js?v=3.9"></script>
+  <script src="/admin/js/admin-enterprise.js?v=1.6"></script>
 
 </body>
 </html>
