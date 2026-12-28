@@ -1091,13 +1091,16 @@ function buildSectionKPICards(mod, container) {
       ];
     }
     case 'banners': {
-      const total = container.querySelectorAll('.banner-card, tbody tr').length;
-      const active = Array.from(container.querySelectorAll('.status-badge')).filter((b) => txt(b).includes('active')).length;
+      const list = Array.isArray(window.__adminBannersList) ? window.__adminBannersList : [];
+      const total = list.length;
+      const active = list.filter((b) => Number(b.is_active) === 1).length;
+      const inactive = Math.max(0, total - active);
+      const placements = new Set(list.map((b) => b.placement || 'home_top')).size;
       return [
         { label: 'Total Banners', value: total, icon: 'image', color: 'kpi-blue' },
         { label: 'Active Banners', value: active, icon: 'check-circle-2', color: 'kpi-green' },
-        { label: 'Draft / Paused', value: Math.max(0, total - active), icon: 'pause-circle', color: 'kpi-amber' },
-        { label: 'Placements', value: 'Home & Cat', icon: 'layout', color: 'kpi-purple' }
+        { label: 'Draft / Paused', value: inactive, icon: 'pause-circle', color: 'kpi-amber' },
+        { label: 'Placements', value: placements, icon: 'layout', color: 'kpi-purple' }
       ];
     }
     case 'hero-videos': {
