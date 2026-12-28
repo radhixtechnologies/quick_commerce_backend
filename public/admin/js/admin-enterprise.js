@@ -1202,3 +1202,175 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   observer.observe(mc, { childList: true, subtree: true });
 });
+
+// -----------------------------------------------------------------------------
+// 8. UNIVERSAL SEARCH & FILTER TOOLBAR FOR ALL SECTIONS
+// -----------------------------------------------------------------------------
+const SECTION_FILTER_CONFIG = {
+  customers: [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['active', 'Active'], ['blocked', 'Blocked']] }
+  ],
+  vendors: [
+    { id: 'cat', label: 'Category', options: [['', 'All Categories'], ['food', 'Food'], ['grocery', 'Grocery'], ['ecommerce', 'E-Commerce'], ['service', 'Service Based']] },
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['approved', 'Approved'], ['pending', 'Pending'], ['rejected', 'Rejected']] }
+  ],
+  'delivery-boys': [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['online', 'Online'], ['approved', 'Approved'], ['pending', 'Pending']] },
+    { id: 'vehicle', label: 'Vehicle', options: [['', 'All Vehicles'], ['bike', 'Bike'], ['scooter', 'Scooter'], ['ev', 'EV'], ['cycle', 'Cycle']] }
+  ],
+  categories: [
+    { id: 'cat', label: 'Vertical', options: [['', 'All Verticals'], ['food', 'Food'], ['grocery', 'Grocery'], ['ecommerce', 'E-Commerce'], ['service', 'Service Based']] },
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['active', 'Active'], ['inactive', 'Inactive']] }
+  ],
+  products: [
+    { id: 'type', label: 'Type', options: [['', 'All Types'], ['veg', 'Veg'], ['non-veg', 'Non-Veg'], ['service', 'Service']] },
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['approved', 'Approved'], ['pending', 'Pending']] }
+  ],
+  orders: [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['placed', 'Placed'], ['accepted', 'Accepted'], ['preparing', 'Preparing'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']] }
+  ],
+  banners: [
+    { id: 'cat', label: 'Vertical', options: [['', 'All Verticals'], ['all', 'All'], ['food', 'Food'], ['grocery', 'Grocery'], ['ecommerce', 'E-Commerce'], ['services', 'Services']] },
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['active', 'Active'], ['inactive', 'Inactive']] }
+  ],
+  'hero-videos': [
+    { id: 'cat', label: 'Vertical', options: [['', 'All Verticals'], ['all', 'All'], ['food', 'Food'], ['grocery', 'Grocery'], ['ecommerce', 'E-Commerce'], ['services', 'Services']] },
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['active', 'Active'], ['inactive', 'Inactive']] }
+  ],
+  coupons: [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['active', 'Active'], ['inactive', 'Inactive']] }
+  ],
+  reviews: [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['approved', 'Approved'], ['pending', 'Pending'], ['flagged', 'Flagged']] }
+  ],
+  refunds: [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected']] }
+  ],
+  'support-tickets': [
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['open', 'Open'], ['resolved', 'Resolved']] },
+    { id: 'priority', label: 'Priority', options: [['', 'All Priority'], ['high', 'High'], ['normal', 'Normal']] }
+  ],
+  'audit-logs': [
+    { id: 'action', label: 'Action', options: [['', 'All Actions'], ['login', 'Login'], ['create', 'Create'], ['update', 'Update'], ['delete', 'Delete'], ['clear_all_data', 'Clear All']] }
+  ],
+  'admin-users': [
+    { id: 'role', label: 'Role', options: [['', 'All Roles'], ['super_admin', 'Super Admin'], ['admin', 'Admin'], ['manager', 'Manager'], ['support', 'Support']] },
+    { id: 'status', label: 'Status', options: [['', 'All Status'], ['active', 'Active'], ['blocked', 'Blocked']] }
+  ],
+  'service-zones': [],
+  'tax-gst': [],
+  payments: [],
+  trash: []
+};
+
+function getFilterableItems(container, mod) {
+  if (mod === 'banners') {
+    const grid = container.querySelector('.card-panel > div[style*="grid-template-columns"]');
+    return grid ? Array.from(grid.children) : [];
+  }
+  if (mod === 'hero-videos') {
+    const body = document.getElementById('heroVideosBody');
+    const grid = body ? body.querySelector('div[style*="grid-template-columns"]') : null;
+    return grid ? Array.from(grid.children) : [];
+  }
+  if (mod === 'categories') {
+    const grid = container.querySelector('.card-panel div[style*="minmax(360px"]');
+    if (grid) return Array.from(grid.children);
+  }
+  return Array.from(container.querySelectorAll('tbody tr')).filter(
+    (tr) => !tr.textContent.includes('No ') && tr.querySelectorAll('td').length > 1
+  );
+}
+
+function applySectionFilters() {
+  const container = document.getElementById('moduleContainer');
+  if (!container) return;
+  const searchVal = (document.getElementById('secFilterSearch')?.value || '').trim().toLowerCase();
+  const selects = Array.from(document.querySelectorAll('.sec-filter-select'));
+  const activeSelects = selects.map((s) => s.value.trim().toLowerCase()).filter(Boolean);
+
+  const items = getFilterableItems(container, currentModule);
+  let visible = 0;
+
+  items.forEach((el) => {
+    const text = (el.textContent || '').toLowerCase();
+    const matchSearch = !searchVal || text.includes(searchVal);
+    const matchSelects = activeSelects.every((val) => {
+      if (val === 'active') return /\bactive\b/.test(text);
+      if (val === 'inactive') return /\binactive\b|\bpaused\b/.test(text);
+      if (val === 'non-veg') return text.includes('non-veg');
+      if (val === 'veg') return /\bveg\b/.test(text) && !text.includes('non-veg');
+      return text.includes(val);
+    });
+    const show = matchSearch && matchSelects;
+    el.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+
+  const countEl = document.getElementById('secFilterCount');
+  if (countEl) {
+    countEl.textContent = `Showing ${visible} of ${items.length}`;
+  }
+}
+
+function resetSectionFilters() {
+  const searchEl = document.getElementById('secFilterSearch');
+  if (searchEl) searchEl.value = '';
+  document.querySelectorAll('.sec-filter-select').forEach((s) => (s.value = ''));
+  applySectionFilters();
+}
+
+function injectSectionFilterBar(forceRefresh = false) {
+  const container = document.getElementById('moduleContainer');
+  if (!container || currentModule === 'dashboard') return;
+  if (!(currentModule in SECTION_FILTER_CONFIG)) return;
+  const panel = container.querySelector('.card-panel');
+  if (!panel) return;
+
+  const existing = container.querySelector('.section-filter-bar');
+  if (existing && !forceRefresh) {
+    applySectionFilters();
+    return;
+  }
+  if (existing) existing.remove();
+
+  const filters = SECTION_FILTER_CONFIG[currentModule] || [];
+  const bar = document.createElement('div');
+  bar.className = 'section-filter-bar';
+  bar.style.cssText =
+    'display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; margin-bottom:14px; background:var(--bg-canvas); border:1px solid var(--border-color); border-radius:10px;';
+
+  bar.innerHTML = `
+    <div style="flex:1; min-width:200px; position:relative;">
+      <input type="text" id="secFilterSearch" class="form-control" placeholder="Search in ${currentModule.replace(/-/g, ' ')}..." oninput="applySectionFilters()" style="padding-left:12px; min-height:38px;" />
+    </div>
+    ${filters
+      .map(
+        (f) => `
+      <select class="form-control sec-filter-select" data-filter-id="${f.id}" onchange="applySectionFilters()" style="width:auto; min-width:140px; min-height:38px;">
+        ${f.options.map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}
+      </select>`
+      )
+      .join('')}
+    <span id="secFilterCount" style="font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;"></span>
+    <button type="button" class="btn-outline" onclick="resetSectionFilters()" style="min-height:38px; padding:6px 12px; font-size:12px;">Reset</button>
+  `;
+
+  const panelHeader = panel.querySelector('.panel-header');
+  if (panelHeader && panelHeader.nextSibling) {
+    panel.insertBefore(bar, panelHeader.nextSibling);
+  } else {
+    panel.insertBefore(bar, panel.firstChild);
+  }
+  applySectionFilters();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const mc = document.getElementById('moduleContainer');
+  if (!mc) return;
+  const filterObserver = new MutationObserver((mutations) => {
+    const touchedBody = mutations.some((m) => m.target && m.target.id === 'heroVideosBody');
+    injectSectionFilterBar(touchedBody);
+  });
+  filterObserver.observe(mc, { childList: true, subtree: true });
+});
